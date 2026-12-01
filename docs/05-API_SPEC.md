@@ -9,9 +9,9 @@ Auto docs at `/docs` (FastAPI). Pagination: `?page=1&page_size=12` → `{ items,
 | POST | `/auth/google` | none | Body `{id_token}` → verify, upsert user → `{access_token, token_type, expires_in, user, is_new}`. 401 invalid/expired/forged/wrong-audience/unverified-email token; 409 account conflict; 429 rate limit |
 | GET | `/me` | any user | Current user incl. own email (+ student profile if any). 401 without valid token |
 | POST | `/me/role` | user w/o role | Body `{role: "submitter"\|"student"}` → updated user. 409 if a role is already set; 422 invalid role |
-| PUT | `/me/profile` | student | Create/update student profile (also updates name) |
-| PATCH | `/me/settings` | any user | `{email_notifications}` |
-| GET | `/students/{username}` | public | Public profile + their projects (no email) |
+| PUT | `/me/profile` | student | Create/update student profile (also updates name) → `MeOut`. 409 username taken; 403 not a student; 422 validation (username `^[a-z0-9_]{3,30}$`, lowercased, not reserved; bio ≤ 280; ≤ 20 skills ≤ 40 chars; http(s) URLs, GitHub must be github.com) |
+| PATCH | `/me/settings` | any user | `{email_notifications: bool}` → `MeOut` |
+| GET | `/students/{username}` | public | Public profile + their projects (no email, no ids), case-insensitive. 404 unknown |
 
 ## Categories
 | GET | `/categories` | public | List all categories |

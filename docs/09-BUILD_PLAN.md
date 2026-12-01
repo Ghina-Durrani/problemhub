@@ -14,8 +14,9 @@
 - [x] Mock Google mode for dev/test + `docs/GOOGLE_OAUTH_SETUP.md`
 
 ## Phase 2 — Student profiles
-- [ ] `PUT /me/profile`, `GET /students/{username}`
-- [ ] Profile form, public profile page, username uniqueness
+- [x] `PUT /me/profile`, `GET /students/{username}` (+ `PATCH /me/settings`)
+- [x] Profile form, public profile page, username uniqueness
+- [x] Onboarding sends students to profile setup; `/settings` page; e2e `scripts/e2e_profile.sh`
 
 ## Phase 3 — Problems
 - [ ] Categories endpoint

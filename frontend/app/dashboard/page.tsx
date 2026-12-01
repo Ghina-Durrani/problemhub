@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
 import { buttonVariants } from "@/components/ui/button";
-import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { ApiError, apiFetch } from "@/lib/api";
 import { getAccessToken } from "@/lib/session";
 import type { Me } from "@/lib/types";
@@ -42,6 +42,32 @@ async function Dashboard() {
           Signed in as a <strong>{isStudent ? "Student" : "Problem Submitter"}</strong>.
         </p>
       </div>
+      {isStudent && !me.student_profile && (
+        <Card className="border-primary/40 bg-primary/5">
+          <CardHeader>
+            <CardTitle>Complete your profile</CardTitle>
+            <CardDescription>
+              Add a username, skills and links so people can see who built their solution.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Link href="/settings?welcome=1" className={buttonVariants()}>
+              Set up profile
+            </Link>
+          </CardContent>
+        </Card>
+      )}
+      {isStudent && me.student_profile && (
+        <p className="text-sm">
+          Your public profile:{" "}
+          <Link
+            className="text-primary underline-offset-4 hover:underline"
+            href={`/students/${me.student_profile.username}`}
+          >
+            /students/{me.student_profile.username}
+          </Link>
+        </p>
+      )}
       <Card>
         <CardHeader>
           <CardTitle>{isStudent ? "My projects" : "My problems"}</CardTitle>

@@ -25,6 +25,6 @@ export async function chooseRole(formData: FormData) {
 
   // Refresh the session; the jwt callback re-reads the role from the backend.
   await unstable_update({});
-  // FUTURE (Phase 2): students continue to profile setup.
-  redirect("/dashboard");
+  // Students continue to profile setup; submitters go straight to their dashboard.
+  redirect(role.data === "student" ? "/settings?welcome=1" : "/dashboard");
 }

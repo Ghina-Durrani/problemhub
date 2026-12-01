@@ -12,3 +12,7 @@ node_modules/
 *.tfvars
 .DS_Store
 coverage/
+.cache/
+.ruff_cache/
+.pytest_cache/
+.coverage

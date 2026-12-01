@@ -22,6 +22,26 @@ export interface Me {
   student_profile: StudentProfile | null;
 }
 
+export interface PublicProjectSummary {
+  slug: string;
+  title: string;
+}
+
+/** GET /students/{username} — public, never contains email. */
+export interface PublicStudent {
+  username: string;
+  name: string;
+  avatar_url: string | null;
+  bio: string | null;
+  university: string | null;
+  degree: string | null;
+  skills: string[];
+  github_url: string | null;
+  portfolio_url: string | null;
+  member_since: string;
+  projects: PublicProjectSummary[];
+}
+
 export interface AuthResponse {
   access_token: string;
   token_type: "bearer";

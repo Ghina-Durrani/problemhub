@@ -11,7 +11,10 @@ has()  { if printf '%s' "$2" | grep -q -- "$3"; then ok "$1"; else bad "$1" "mis
 hasnt(){ if printf '%s' "$2" | grep -q -- "$3"; then bad "$1" "found '$3'"; else ok "$1"; fi; }
 loc()  { curl -s -o /dev/null -w '%{http_code} %{redirect_url}' "$@"; }
 csrf() { curl -s -c "$1" -b "$1" $B/api/auth/csrf | sed -E 's/.*"csrfToken":"([^"]+)".*/\1/'; }
-aid()  { grep -o 'name="\$ACTION_ID_[^"]*"' | head -1 | sed -E 's/name="([^"]+)"/\1/'; }
+# Server action id of the <form> that contains a field named $1 (pages can have several forms,
+# e.g. the navbar's sign-out form).
+aidfor(){ perl -0ne 'while (/<form\b.*?<\/form>/gs) { my $f=$&; if ($f =~ /name="\Q'"$1"'\E"/ && $f =~ /name="(\$ACTION_ID_[^"]+)"/) { print $1; exit } }'; }
+aid()  { aidfor callbackUrl; }
 login(){ # jar email name callbackUrl  -- submits the real /login form (server action), like a browser
   local a; a=$(curl -s -b "$1" "$B/login" | aid)
   curl -s -o /dev/null -w '%{http_code} %{redirect_url}' -c "$1" -b "$1" -H "Origin: $B" -X POST "$B/login" \
@@ -50,7 +53,7 @@ check "no role: /dashboard -> /onboarding"  "$(loc -b "$J" $B/dashboard)" "307 $
 check "no role: / -> /onboarding"           "$(loc -b "$J" $B/)"          "307 $B/onboarding"
 ob=$(curl -s -b "$J" $B/onboarding)
 has   "onboarding greets user"              "$ob" "E2E Student"
-AID=$(printf '%s' "$ob" | grep -o 'name="\$ACTION_ID_[^"]*"' | head -1 | sed -E 's/name="([^"]+)"/\1/')
+AID=$(printf '%s' "$ob" | aidfor role)
 [ -n "$AID" ] && ok "found server action id" || bad "found server action id" "none"
 
 echo "== Server action CSRF protection"
@@ -60,7 +63,7 @@ has   "cross-site server action rejected (role still null)" "$(curl -s -b "$J" $
 
 echo "== Choose role = student (server action)"
 r=$(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' -c "$J" -b "$J" -H "Origin: $B" -X POST "$B/onboarding" -F "$AID=" -F "role=student")
-has   "server action redirects to /dashboard" "$r" "/dashboard"
+has   "student role redirects to profile setup" "$r" "/settings?welcome=1"
 s=$(curl -s -b "$J" $B/api/auth/session)
 has   "session role updated to student"     "$s" '"role":"student"'
 d=$(curl -s -b "$J" $B/dashboard)

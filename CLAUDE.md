@@ -102,6 +102,8 @@ Nothing is installed on the host — everything runs in Docker (see `docs/DECISI
 docker compose up -d --build                              # whole stack: web :3000, API :8000 (/docs)
 docker compose --profile test build backend-test          # rebuild test image after code changes
 docker compose --profile test run --rm backend-test       # backend pytest + coverage
+docker compose --profile test run --rm --user root -v "$PWD/backend:/app" backend-test sh -c "pytest && ruff check --no-cache ."   # fast: current code, no rebuild
+bash scripts/e2e_auth.sh && bash scripts/e2e_profile.sh   # end-to-end checks against the running stack (AUTH_MODE=mock)
 docker compose --profile test run --rm backend-test sh -c "ruff check . && bandit -q -r app -ll && pip-audit -r requirements.txt"
 # new migration (writes into backend/alembic/versions via bind mount):
 docker compose --profile test run --rm -v "$PWD/backend:/app" backend-test sh -c 'DATABASE_URL=$TEST_DATABASE_URL alembic upgrade head && DATABASE_URL=$TEST_DATABASE_URL alembic revision --autogenerate -m "msg"'

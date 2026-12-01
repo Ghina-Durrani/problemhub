@@ -20,9 +20,17 @@ export async function UserMenu() {
   return (
     <div className="flex items-center gap-1 sm:gap-2">
       {role && (
-        <Link href="/dashboard" className={buttonVariants({ variant: "ghost" })}>
-          Dashboard
-        </Link>
+        <>
+          <Link href="/dashboard" className={buttonVariants({ variant: "ghost" })}>
+            Dashboard
+          </Link>
+          <Link
+            href="/settings"
+            className={buttonVariants({ variant: "ghost", className: "hidden sm:inline-flex" })}
+          >
+            Settings
+          </Link>
+        </>
       )}
       <span
         className="hidden max-w-40 truncate text-sm text-muted-foreground md:inline"
