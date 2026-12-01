@@ -13,9 +13,13 @@ TEST_DB_URL = os.environ.get(
     "TEST_DATABASE_URL",
     "postgresql+psycopg://problemhub:change_me@localhost:5432/problemhub_test",
 )
-os.environ["DATABASE_URL"] = TEST_DB_URL  # must be set before app modules are imported
-os.environ.setdefault("ENVIRONMENT", "test")
-os.environ.setdefault("JWT_SECRET", "test-secret-not-used-in-production-0123456789")
+# Must be set before app modules are imported. Tests always use mock Google tokens.
+os.environ["DATABASE_URL"] = TEST_DB_URL
+os.environ["ENVIRONMENT"] = "test"
+os.environ["AUTH_MODE"] = "mock"
+os.environ["JWT_SECRET"] = "test-jwt-secret-for-pytest-only-0123456789abcdef"
+os.environ["MOCK_GOOGLE_SECRET"] = "test-mock-google-secret-for-pytest-0123456789"
+os.environ["GOOGLE_CLIENT_ID"] = "test-client-id.apps.googleusercontent.com"
 
 import pytest  # noqa: E402
 from alembic import command  # noqa: E402
@@ -25,8 +29,11 @@ from sqlalchemy import Engine, create_engine, text  # noqa: E402
 from sqlalchemy.engine import make_url  # noqa: E402
 from sqlalchemy.orm import Session  # noqa: E402
 
+from app.core.rate_limit import limiter  # noqa: E402
+from app.core.security import create_access_token  # noqa: E402
 from app.db.session import get_db  # noqa: E402
 from app.main import app  # noqa: E402
+from app.models.user import User, UserRole  # noqa: E402
 
 ALEMBIC_INI = Path(__file__).resolve().parent.parent / "alembic.ini"
 
@@ -74,6 +81,27 @@ def db_session(engine: Engine) -> Iterator[Session]:
 @pytest.fixture
 def client(db_session: Session) -> Iterator[TestClient]:
     app.dependency_overrides[get_db] = lambda: db_session
+    limiter.reset()  # rate-limit counters must not leak between tests
     with TestClient(app) as c:
         yield c
     app.dependency_overrides.clear()
+
+
+@pytest.fixture
+def make_user(db_session: Session):
+    """Create a user directly in the DB: make_user(role=UserRole.student)."""
+    counter = {"n": 0}
+
+    def _make(role: UserRole | None = None, name: str = "Test User") -> User:
+        counter["n"] += 1
+        n = counter["n"]
+        user = User(google_sub=f"sub-{n}", email=f"user{n}@example.com", name=name, role=role)
+        db_session.add(user)
+        db_session.flush()
+        return user
+
+    return _make
+
+
+def auth_header(user: User) -> dict[str, str]:
+    return {"Authorization": f"Bearer {create_access_token(user)}"}

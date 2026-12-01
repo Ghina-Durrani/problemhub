@@ -10,7 +10,7 @@ A platform where people post real-world problems and CS/IT students build and sh
 > Read CLAUDE.md and every file in docs/. Summarize the project back to me in 10 lines, list any questions or ambiguities, then start Phase 0 of docs/09-BUILD_PLAN.md. Work phase by phase, run tests after each phase, and tick the checkboxes in docs/09-BUILD_PLAN.md.
 
 4. After each phase use prompts like: "Continue with the next phase" or "Review Phase N against docs/02-REQUIREMENTS.md and fix gaps".
-5. Fill `.env` (copy from `.env.example`). You need: Google OAuth client ID/secret (Google Cloud Console), an Anthropic API key, a Resend key (or SMTP).
+5. Fill `.env` (copy from `.env.example`; generate secrets with `openssl rand -hex 32`). Login works out of the box in **mock mode** (`AUTH_MODE=mock`, no Google account needed). For real Google Sign-In follow `docs/GOOGLE_OAUTH_SETUP.md`. Later phases need an Anthropic API key and a Resend key (or SMTP).
 
 ## Tips
 - Use `/clear` between phases to keep context small; `CLAUDE.md` reloads automatically.

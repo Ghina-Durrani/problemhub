@@ -1,8 +1,9 @@
 import Link from "next/link";
+import { Suspense } from "react";
 
 import { buttonVariants } from "@/components/ui/button";
+import { UserMenu } from "@/components/user-menu";
 
-/** Top navigation. Auth menu (sign in / user menu) is wired up in Phase 1. */
 export function Navbar() {
   return (
     <header className="border-b bg-background">
@@ -23,9 +24,10 @@ export function Navbar() {
           >
             Submit a Problem
           </Link>
-          <Link href="/login" className={buttonVariants({ variant: "default" })}>
-            Sign in
-          </Link>
+          {/* Session is request data -> stream it in, keep the rest of the page static. */}
+          <Suspense fallback={<div className="h-8 w-20 rounded-lg bg-muted" />}>
+            <UserMenu />
+          </Suspense>
         </div>
       </nav>
     </header>

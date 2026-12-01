@@ -7,10 +7,11 @@
 - [x] Alembic initialised; first migration (all tables + seed categories + tsvector trigger)
 
 ## Phase 1 — Auth
-- [ ] `POST /auth/google` (token verification, upsert, JWT), `get_current_user`, `require_role`
-- [ ] Auth.js Google login on frontend, session carries API token
-- [ ] `/me`, `/me/role`, onboarding page, route protection middleware
-- [ ] Tests: invalid token, expired token, role set once
+- [x] `POST /auth/google` (token verification, upsert, JWT), `get_current_user`, `require_role`
+- [x] Auth.js Google login on frontend, session carries API token (server-side only)
+- [x] `/me`, `/me/role`, onboarding page, route protection (`proxy.ts`)
+- [x] Tests: invalid token, expired token, role set once
+- [x] Mock Google mode for dev/test + `docs/GOOGLE_OAUTH_SETUP.md`
 
 ## Phase 2 — Student profiles
 - [ ] `PUT /me/profile`, `GET /students/{username}`

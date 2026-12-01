@@ -6,7 +6,9 @@ ARG NODE_IMAGE=node:24.23.0-alpine
 FROM ${NODE_IMAGE} AS deps
 WORKDIR /app
 COPY package.json package-lock.json ./
-RUN npm ci --no-audit --no-fund
+# Cache mount: packages are downloaded once and reused across builds; retries survive flaky networks.
+RUN --mount=type=cache,target=/root/.npm \
+    npm ci --no-audit --no-fund --fetch-retries=5 --fetch-retry-mintimeout=20000
 
 # ---------- builder ----------
 FROM ${NODE_IMAGE} AS builder

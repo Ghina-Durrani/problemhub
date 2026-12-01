@@ -6,9 +6,9 @@ Auto docs at `/docs` (FastAPI). Pagination: `?page=1&page_size=12` → `{ items,
 ## Auth & users
 | Method | Path | Auth | Purpose |
 |---|---|---|---|
-| POST | `/auth/google` | none | Body `{id_token}` → verify, upsert user → `{access_token, user, is_new}` |
-| GET | `/me` | any user | Current user (+ student profile if any) |
-| POST | `/me/role` | user w/o role | Body `{role: "submitter"\|"student"}` — can be set once |
+| POST | `/auth/google` | none | Body `{id_token}` → verify, upsert user → `{access_token, token_type, expires_in, user, is_new}`. 401 invalid/expired/forged/wrong-audience/unverified-email token; 409 account conflict; 429 rate limit |
+| GET | `/me` | any user | Current user incl. own email (+ student profile if any). 401 without valid token |
+| POST | `/me/role` | user w/o role | Body `{role: "submitter"\|"student"}` → updated user. 409 if a role is already set; 422 invalid role |
 | PUT | `/me/profile` | student | Create/update student profile (also updates name) |
 | PATCH | `/me/settings` | any user | `{email_notifications}` |
 | GET | `/students/{username}` | public | Public profile + their projects (no email) |

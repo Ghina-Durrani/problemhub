@@ -14,9 +14,11 @@ Browser ──► Next.js (SSR/ISR, Auth.js) ──► FastAPI (REST /api/v1) �
 1. User clicks "Sign in with Google" → Auth.js performs Google OAuth, receives `id_token`.
 2. Auth.js `signIn`/`jwt` callback calls `POST /api/v1/auth/google` with the `id_token`.
 3. FastAPI verifies the token with `google-auth` (audience = `GOOGLE_CLIENT_ID`), upserts the user by `google_sub`, returns `{access_token, user, is_new}`.
-4. Frontend stores the app JWT inside the Auth.js session cookie (httpOnly, Secure, SameSite=Lax). Calls to the API send `Authorization: Bearer <token>`.
-5. JWT: HS256, 60 min expiry, claims `sub` (user id), `role`. Secret from env.
-6. If `role` is null → redirect to `/onboarding`.
+4. Frontend stores the app JWT inside the Auth.js session cookie (httpOnly, Secure on https, SameSite=Lax). The token is **never sent to browser JS**; server components / server actions read it (`lib/session.ts`) and call the API with `Authorization: Bearer <token>`.
+5. JWT: HS256, 60 min expiry, claims `sub` (user id), `role` (informational — authorization uses the DB role), `iss`, `iat`, `exp`, `type`. Secret from env, validated (≥ 32 chars) at startup.
+6. If `role` is null → redirect to `/onboarding` (Next 16 `proxy.ts`).
+7. **Mock mode** (`AUTH_MODE=mock`, dev only): step 1 is replaced by a dev form; the Next server signs a Google-shaped ID token with `MOCK_GOOGLE_SECRET`. Steps 2–6 are identical. See `GOOGLE_OAUTH_SETUP.md`.
+8. Audit log (`audit` logger): `auth.login_success user_id=…`, `auth.login_failed reason=…`, `auth.role_set` — never tokens or emails.
 
 ## Module boundaries (backend)
 - `api/routes/*` — HTTP only: parse, authorize, call service, return schema.
