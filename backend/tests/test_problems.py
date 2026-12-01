@@ -74,9 +74,16 @@ def test_budget_dropped_when_not_buying(client: TestClient, submitter) -> None:
     assert body["estimated_budget"] is None
 
 
-@pytest.mark.parametrize("role", [UserRole.student, None])
-def test_only_submitters_can_create(client: TestClient, make_user, role) -> None:
-    resp = client.post(URL, json=VALID, headers=auth_header(make_user(role=role)))
+def test_student_can_post_problem(client: TestClient, make_user) -> None:
+    student = make_user(role=UserRole.student, name="Sara Student")
+    body = _create(client, student)
+    assert body["is_owner"] is True and body["submitter"] == {"display_name": "Sara Student"}
+    mine = client.get("/api/v1/me/problems", headers=auth_header(student)).json()
+    assert [p["slug"] for p in mine] == [body["slug"]]
+
+
+def test_user_without_role_cannot_create(client: TestClient, make_user) -> None:
+    resp = client.post(URL, json=VALID, headers=auth_header(make_user(role=None)))
     assert resp.status_code == 403
 
 
@@ -291,10 +298,12 @@ def test_my_problems(client: TestClient, submitter, make_user) -> None:
     assert mine.json()[0]["project_count"] == 0
 
 
-def test_my_problems_submitter_only(client: TestClient, make_user) -> None:
+def test_my_problems_requires_role(client: TestClient, make_user) -> None:
     assert client.get("/api/v1/me/problems").status_code == 401
+    no_role = make_user(role=None)
+    assert client.get("/api/v1/me/problems", headers=auth_header(no_role)).status_code == 403
     student = make_user(role=UserRole.student)
-    assert client.get("/api/v1/me/problems", headers=auth_header(student)).status_code == 403
+    assert client.get("/api/v1/me/problems", headers=auth_header(student)).json() == []
 
 
 # ----------------------------------------------------------------------------- slugs

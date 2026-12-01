@@ -91,9 +91,7 @@ async function Settings({ searchParams }: Pick<PageProps<"/settings">, "searchPa
           <CardHeader>
             <CardTitle>Email notifications</CardTitle>
             <CardDescription>
-              {me.role === "submitter"
-                ? "Get an email when a student showcases a project for one of your problems."
-                : "Get emails about activity related to your account."}
+              Get an email when a student showcases a project for one of your problems.
             </CardDescription>
           </CardHeader>
           <CardContent>

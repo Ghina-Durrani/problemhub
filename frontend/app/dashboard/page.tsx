@@ -50,7 +50,14 @@ async function Dashboard({ searchParams }: Pick<PageProps<"/dashboard">, "search
           Signed in as a <strong>{me.role === "student" ? "Student" : "Problem Submitter"}</strong>.
         </p>
       </div>
-      {me.role === "student" ? <StudentDashboard me={me} token={token} /> : <SubmitterDashboard token={token} />}
+      {me.role === "student" ? (
+        <>
+          <StudentDashboard me={me} token={token} />
+          <SubmitterDashboard token={token} />
+        </>
+      ) : (
+        <SubmitterDashboard token={token} />
+      )}
     </div>
   );
 }
@@ -72,7 +79,7 @@ async function SubmitterDashboard({ token }: { token: string }) {
           <CardHeader>
             <CardTitle>No problems yet</CardTitle>
             <CardDescription>
-              Post a problem you face. Students can turn it into their semester project or FYP.
+              Facing a problem yourself? Post it — other students can turn it into their project.
             </CardDescription>
           </CardHeader>
         </Card>

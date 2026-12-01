@@ -42,6 +42,11 @@ def create_project(
     problem = problem_service.get_problem(db, slug, user)
     if problem is None:
         raise HTTPException(status_code=404, detail="Problem not found")
+    if problem.submitter_id == user.id:
+        # Guardrail: no showcasing on your own problem (no self-promotion, notification makes sense)
+        raise HTTPException(
+            status_code=403, detail="You can't showcase a project on your own problem"
+        )
     try:
         project = service.create_project(db, problem, user, body)
     except service.ProfileRequiredError:

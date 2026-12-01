@@ -43,6 +43,10 @@ _FORBIDDEN = HTTPException(
 )
 _BAD_CATEGORY = HTTPException(status_code=422, detail="Unknown category")
 
+# Any user with a role may post problems (students face real problems too).
+# Ownership checks still apply to edit/delete. See docs/DECISIONS.md.
+PROBLEM_POSTERS = (UserRole.submitter, UserRole.student)
+
 
 def _load(db: Session, slug: str, viewer: User | None) -> Problem:
     problem = service.get_problem(db, slug, viewer)
@@ -78,7 +82,7 @@ def list_problems(
 def create_problem(
     body: ProblemIn,
     background_tasks: BackgroundTasks,
-    user: User = Depends(require_role(UserRole.submitter)),
+    user: User = Depends(require_role(*PROBLEM_POSTERS)),
     db: Session = Depends(get_db),
     runner: AnalysisRunner = Depends(get_analysis_runner),
 ) -> ProblemDetailOut:
@@ -107,7 +111,7 @@ def update_problem(
     body: ProblemIn,
     background_tasks: BackgroundTasks,
     slug: str = SlugPath,
-    user: User = Depends(require_role(UserRole.submitter)),
+    user: User = Depends(require_role(*PROBLEM_POSTERS)),
     db: Session = Depends(get_db),
     runner: AnalysisRunner = Depends(get_analysis_runner),
 ) -> ProblemDetailOut:
@@ -166,7 +170,7 @@ def retry_analysis(
 @router.delete("/problems/{slug}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_problem(
     slug: str = SlugPath,
-    user: User = Depends(require_role(UserRole.submitter)),
+    user: User = Depends(require_role(*PROBLEM_POSTERS)),
     db: Session = Depends(get_db),
 ) -> Response:
     problem = _load(db, slug, user)
@@ -180,7 +184,7 @@ def delete_problem(
 
 @router.get("/me/problems", response_model=list[MyProblemItem])
 def my_problems(
-    user: User = Depends(require_role(UserRole.submitter)),
+    user: User = Depends(require_role(*PROBLEM_POSTERS)),
     db: Session = Depends(get_db),
 ) -> list[MyProblemItem]:
     """The submitter's own problems (incl. hidden) with analysis status and project counts."""

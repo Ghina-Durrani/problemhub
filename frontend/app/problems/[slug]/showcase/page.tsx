@@ -9,7 +9,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { apiFetch } from "@/lib/api";
 import { getProblem } from "@/lib/problems";
 import { getAccessToken } from "@/lib/session";
-import type { Me } from "@/lib/types";
+import type { Me, ProblemDetail } from "@/lib/types";
 
 export const metadata: Metadata = { title: "Showcase your project", robots: { index: false } };
 
@@ -38,6 +38,22 @@ async function Showcase({ params }: Pick<PageProps<"/problems/[slug]/showcase">,
           <CardTitle>Only students can showcase projects</CardTitle>
           <CardDescription>Problem submitters can follow the projects built for their problems.</CardDescription>
         </CardHeader>
+      </Card>
+    );
+  }
+  const viewerProblem = await apiFetch<ProblemDetail>(`/problems/${slug}`, { token }).catch(() => null);
+  if (viewerProblem?.is_owner) {
+    return (
+      <Card>
+        <CardHeader>
+          <CardTitle>This is your own problem</CardTitle>
+          <CardDescription>
+            You can&apos;t showcase a project on a problem you posted. Other students can build it.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <Link href="/problems" className={buttonVariants()}>Browse other problems</Link>
+        </CardContent>
       </Card>
     );
   }

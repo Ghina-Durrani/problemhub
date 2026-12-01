@@ -136,29 +136,27 @@ async function ViewerActions({ slug, title }: { slug: string; title: string }) {
       </Link>
     );
   }
+  // Ask the backend (with the user's token) whether this viewer owns the problem.
+  const token = await getAccessToken();
+  const own = token
+    ? await apiFetch<ProblemDetail>(`/problems/${slug}`, { token }).catch(() => null)
+    : null;
+  if (own?.is_owner) {
+    return (
+      <div className="flex gap-2">
+        <Link href={`/problems/${slug}/edit`} className={buttonVariants({ variant: "outline" })}>
+          Edit
+        </Link>
+        <DeleteProblemButton slug={slug} title={title} />
+      </div>
+    );
+  }
   if (session.user.role === "student") {
     return (
       <Link href={`/problems/${slug}/showcase`} className={buttonVariants({ className: "self-start" })}>
         Showcase Your Project
       </Link>
     );
-  }
-  if (session.user.role === "submitter") {
-    // Ask the backend (with the user's token) whether this viewer owns the problem.
-    const token = await getAccessToken();
-    const own = token
-      ? await apiFetch<ProblemDetail>(`/problems/${slug}`, { token }).catch(() => null)
-      : null;
-    if (own?.is_owner) {
-      return (
-        <div className="flex gap-2">
-          <Link href={`/problems/${slug}/edit`} className={buttonVariants({ variant: "outline" })}>
-            Edit
-          </Link>
-          <DeleteProblemButton slug={slug} title={title} />
-        </div>
-      );
-    }
   }
   return null;
 }

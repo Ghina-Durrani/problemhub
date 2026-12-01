@@ -19,7 +19,7 @@ const ROLES = [
   {
     value: "student",
     title: "I'm a student",
-    description: "Find real problems for your semester project or FYP and showcase your work.",
+    description: "Find real problems for your semester project or FYP, showcase your work — and post problems you face too.",
     cta: "Continue as Student",
   },
 ] as const;

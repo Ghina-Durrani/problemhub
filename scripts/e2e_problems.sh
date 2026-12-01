@@ -37,7 +37,7 @@ PROBLEM=$(printf '{"title":"%s","description":"%s","category":"healthcare-wellbe
 
 echo "== Submit page"
 has   "submitter sees the form" "$(curl -s -b "$OWNER" "$B/problems/new")" "Submit problem"
-has   "student is told only submitters can post" "$(curl -s -b "$STUDENT" "$B/problems/new")" "Only problem submitters can post problems"
+has   "student can open the submit form too" "$(curl -s -b "$STUDENT" "$B/problems/new")" "Submit problem"
 check "anonymous -> login" "$(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' "$B/problems/new")" "307 $B/login?callbackUrl=%2Fproblems%2Fnew"
 
 echo "== Create via server action"
@@ -45,8 +45,14 @@ r=$(act "$OWNER" /problems/new "$CREATE" "[$PROBLEM]")
 SLUG=$(printf '%s' "$r" | grep -i '^x-action-redirect:' | sed -E 's#.*/problems/([a-z0-9-]+).*#\1#' | tr -d '\r')
 has   "redirects to the new problem page" "$r" "x-action-redirect: /problems/$SLUG?created=1"
 [[ "$SLUG" =~ ^clinic-queue-management-$TS-[a-z0-9]{6}$ ]] && ok "SEO slug: $SLUG" || bad "slug format" "$SLUG"
-r=$(act "$STUDENT" /problems/new "$CREATE" "[$PROBLEM]")
-has   "student create refused" "$r" "not allowed"
+r=$(act "$STUDENT" /problems/new "$CREATE" "[${PROBLEM/Clinic queue management/Hostel mess queue}]")
+SSLUG=$(printf '%s' "$r" | grep -i '^x-action-redirect:' | sed -E 's#.*/problems/([a-z0-9-]+).*#\1#' | tr -d '\r')
+has   "student can post a problem" "$r" "x-action-redirect: /problems/hostel-mess-queue"
+SP=$(curl -s -b "$STUDENT" "$B/problems/$SSLUG")
+has   "student owner sees Edit on own problem" "$SP" "/problems/$SSLUG/edit"
+hasnt "no Showcase button on own problem" "$SP" "Showcase Your Project"
+has   "showcase page blocks own problem" "$(curl -s -b "$STUDENT" "$B/problems/$SSLUG/showcase")" "This is your own problem"
+has   "student dashboard lists own problems" "$(curl -s -b "$STUDENT" "$B/dashboard")" "My problems"
 # Exactly what the browser form sends when "interested in buying" is NOT ticked (budget -> null).
 r=$(act "$OWNER" /problems/new "$CREATE" '[{"title":"Not buying, just sharing '"$TS"'","description":"A problem posted without any interest in buying a solution.","category":"other","wants_to_buy":false,"estimated_budget":null,"budget_currency":"USD"}]')
 has   "submit without buying interest works (regression)" "$r" "x-action-redirect: /problems/"
@@ -59,7 +65,7 @@ check "200 without login" "$(code "$B/problems/$SLUG")" "200"
 has   "title" "$P" "$TITLE"
 has   "original problem block" "$P" "Submitted by the community"
 has   "AI analysis block, separate" "$P" "AI-generated analysis"
-has   "analysis pending or done (mock AI is instant)" "$P" 'Analysis in progress\|Possible solutions'
+has   "analysis pending or done (mock AI is instant)" "$P" 'Analysis in progress\|AI is analysing\|Possible solutions'
 has   "category" "$P" "Healthcare and Wellbeing"
 has   "submitter display name" "$P" "Nadia Owner"
 has   "buying interest + budget" "$P" "Interested in buying a solution"

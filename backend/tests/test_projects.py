@@ -227,3 +227,50 @@ def test_email_html_is_escaped() -> None:
     )
     assert "<script>" not in email.html and "<img" not in email.html
     assert "&lt;script&gt;" in email.html
+
+
+def test_student_cannot_showcase_on_own_problem(client: TestClient, world, outbox) -> None:
+    student = world["student"]
+    own = client.post(
+        "/api/v1/problems",
+        json={
+            "title": "Hostel mess queue is too long",
+            "description": "Students wait 40 minutes for lunch at the hostel mess every day.",
+            "category": "productivity-daily-life",
+        },
+        headers=auth_header(student),
+    )
+    assert own.status_code == 201
+    resp = client.post(
+        f"/api/v1/problems/{own.json()['slug']}/projects",
+        json=PROJECT,
+        headers=auth_header(student),
+    )
+    assert resp.status_code == 403 and "own problem" in resp.json()["detail"]
+    assert outbox.sent == []
+
+
+def test_other_student_can_showcase_on_student_problem(
+    client: TestClient, world, make_user, outbox
+) -> None:
+    poster = world["student"]
+    slug = client.post(
+        "/api/v1/problems",
+        json={
+            "title": "Hostel mess queue is too long",
+            "description": "Students wait 40 minutes for lunch at the hostel mess every day.",
+            "category": "productivity-daily-life",
+        },
+        headers=auth_header(poster),
+    ).json()["slug"]
+    builder = make_user(role=UserRole.student, name="Builder")
+    client.put(
+        "/api/v1/me/profile",
+        json={"name": "Builder", "username": "builder"},
+        headers=auth_header(builder),
+    )
+    resp = client.post(
+        f"/api/v1/problems/{slug}/projects", json=PROJECT, headers=auth_header(builder)
+    )
+    assert resp.status_code == 201
+    assert [e.to for e in outbox.sent] == [poster.email]  # the student poster gets the email

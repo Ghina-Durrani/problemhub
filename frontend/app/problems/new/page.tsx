@@ -1,10 +1,8 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
 import { ProblemForm } from "@/components/problem-form";
-import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { getCategories } from "@/lib/problems";
 import { getSession } from "@/lib/session";
@@ -25,23 +23,8 @@ async function NewProblem() {
   const session = await getSession();
   if (!session) redirect("/login?callbackUrl=/problems/new");
 
-  if (session.user.role !== "submitter") {
-    return (
-      <Card>
-        <CardHeader>
-          <CardTitle>Only problem submitters can post problems</CardTitle>
-          <CardDescription>
-            Your account is a student account. Browse problems and showcase your solutions instead.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <Link href="/problems" className={buttonVariants()}>
-            Browse problems
-          </Link>
-        </CardContent>
-      </Card>
-    );
-  }
+  if (!session.user.role) redirect("/onboarding");
+  // Everyone with a role can post (students face real problems too). See docs/DECISIONS.md.
 
   const categories = await getCategories();
   return (

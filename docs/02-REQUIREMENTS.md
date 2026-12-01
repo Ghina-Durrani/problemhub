@@ -2,9 +2,9 @@
 
 ## Roles
 - **Submitter**: posts problems, sees AI analysis and showcased projects on their problems, gets email when a project is linked.
-- **Student**: has a profile, browses/searches problems, showcases projects.
+- **Student**: has a profile, browses/searches problems, showcases projects, and may also post problems (but cannot showcase on their own problem).
 - **Visitor (not logged in)**: can read all public problem and project pages and search. Cannot submit anything.
-- Role is chosen once at onboarding after first Google login. (Decision: strict to spec. Relaxing so students can also submit problems is a one-line permission change.)
+- Role is chosen once at onboarding after first Google login. (Updated decision 2026-12-02: students can also submit problems — see `DECISIONS.md`.)
 
 ## Functional requirements
 
@@ -24,7 +24,7 @@
 - Stored linked to submitter. Gets a unique SEO slug (`title-slug-xxxx`).
 - Submitter can edit and delete their own problem; editing re-triggers AI analysis only if title/description changed.
 - After submit, user is redirected to the problem page, which shows "Analysis in progress…" until ready.
-- *Acceptance:* only submitters can create; non-owner edit/delete → 403.
+- *Acceptance:* any user with a role (submitter or student) can create; non-owner edit/delete → 403.
 
 ### FR4 AI analysis
 - Runs asynchronously after create (never blocks the request).
