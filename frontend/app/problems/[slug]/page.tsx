@@ -101,7 +101,7 @@ async function Problem({ params, searchParams }: PageProps<"/problems/[slug]">) 
         </CardContent>
       </Card>
 
-      <AnalysisPanel analysis={problem.analysis} />
+      <AnalysisPanel slug={problem.slug} analysis={problem.analysis} />
 
       <Card>
         <CardHeader>

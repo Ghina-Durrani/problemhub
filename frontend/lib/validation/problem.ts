@@ -18,9 +18,12 @@ export const problemSchema = z
       .max(5000, "Description must be at most 5000 characters"),
     category: z.string().min(1, "Choose a category"),
     wants_to_buy: z.boolean(),
+    // Accept null too: the server action re-validates the client's already-transformed values
+    // (where an empty budget became null). Validation must be idempotent.
     estimated_budget: z
       .string()
-      .trim()
+      .nullable()
+      .transform((v) => (v ?? "").trim())
       .refine((v) => v === "" || /^\d{1,10}(\.\d{1,2})?$/.test(v), "Enter an amount like 150 or 150.50"),
     budget_currency: z.enum(CURRENCIES),
   })

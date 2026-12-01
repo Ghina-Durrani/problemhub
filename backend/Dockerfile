@@ -4,10 +4,13 @@ ARG PYTHON_IMAGE=python:3.12.11-slim-bookworm
 
 # ---------- builder: compile wheels for locked deps ----------
 FROM ${PYTHON_IMAGE} AS builder
-ENV PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1
+ENV PIP_DISABLE_PIP_VERSION_CHECK=1
 WORKDIR /build
 COPY requirements.txt .
-RUN pip wheel --wheel-dir /wheels -r requirements.txt
+# Cache mount: finished downloads survive a failed build; retries cope with flaky networks.
+# (pip still verifies every download against PyPI's published hash.)
+RUN --mount=type=cache,target=/root/.cache/pip \
+    pip wheel --retries 10 --timeout 120 --wheel-dir /wheels -r requirements.txt
 
 # ---------- base: runtime deps + app code, non-root ----------
 FROM ${PYTHON_IMAGE} AS base
@@ -27,7 +30,8 @@ EXPOSE 8000
 # ---------- test: adds dev tooling + tests (used by compose profile "test" and CI) ----------
 FROM base AS test
 COPY requirements.txt requirements-dev.txt ./
-RUN pip install -r requirements-dev.txt
+RUN --mount=type=cache,target=/root/.cache/pip \
+    PIP_NO_CACHE_DIR=0 pip install --retries 10 --timeout 120 -r requirements-dev.txt
 COPY --chown=app:app pyproject.toml ./
 COPY --chown=app:app tests ./tests
 RUN chown app:app /app

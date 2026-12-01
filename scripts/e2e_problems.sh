@@ -47,6 +47,9 @@ has   "redirects to the new problem page" "$r" "x-action-redirect: /problems/$SL
 [[ "$SLUG" =~ ^clinic-queue-management-$TS-[a-z0-9]{6}$ ]] && ok "SEO slug: $SLUG" || bad "slug format" "$SLUG"
 r=$(act "$STUDENT" /problems/new "$CREATE" "[$PROBLEM]")
 has   "student create refused" "$r" "not allowed"
+# Exactly what the browser form sends when "interested in buying" is NOT ticked (budget -> null).
+r=$(act "$OWNER" /problems/new "$CREATE" '[{"title":"Not buying, just sharing '"$TS"'","description":"A problem posted without any interest in buying a solution.","category":"other","wants_to_buy":false,"estimated_budget":null,"budget_currency":"USD"}]')
+has   "submit without buying interest works (regression)" "$r" "x-action-redirect: /problems/"
 r=$(act "$OWNER" /problems/new "$CREATE" '[{"title":"short","description":"too short","category":"x","wants_to_buy":false,"estimated_budget":"","budget_currency":"USD"}]')
 has   "invalid input refused by server action" "$r" '"ok":false'
 
@@ -56,7 +59,7 @@ check "200 without login" "$(code "$B/problems/$SLUG")" "200"
 has   "title" "$P" "$TITLE"
 has   "original problem block" "$P" "Submitted by the community"
 has   "AI analysis block, separate" "$P" "AI-generated analysis"
-has   "analysis pending state" "$P" "Analysis in progress"
+has   "analysis pending or done (mock AI is instant)" "$P" 'Analysis in progress\|Possible solutions'
 has   "category" "$P" "Healthcare and Wellbeing"
 has   "submitter display name" "$P" "Nadia Owner"
 has   "buying interest + budget" "$P" "Interested in buying a solution"
@@ -96,7 +99,7 @@ hasnt "not in other category" "$(curl -s "$B/problems?category=education-learnin
 check "garbage page param is safe" "$(code "$B/problems?page=-5&category=%3Cscript%3E")" "200"
 D=$(curl -s -b "$OWNER" "$B/dashboard")
 has   "owner dashboard lists it" "$D" "$NEWTITLE"
-has   "dashboard shows analysis status" "$D" "Analysis queued"
+has   "dashboard shows analysis status" "$D" 'Analysis queued\|Analysing\|Analysis ready'
 hasnt "other submitter's dashboard doesn't" "$(curl -s -b "$OTHER" "$B/dashboard")" "$NEWTITLE"
 
 echo "== API"

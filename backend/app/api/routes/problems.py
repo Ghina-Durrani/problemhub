@@ -1,13 +1,26 @@
 import logging
 
-from fastapi import APIRouter, Depends, HTTPException, Path, Query, Response, status
+from fastapi import (
+    APIRouter,
+    BackgroundTasks,
+    Depends,
+    HTTPException,
+    Path,
+    Query,
+    Request,
+    Response,
+    status,
+)
 from sqlalchemy.orm import Session
 
-from app.core.security import get_optional_user, require_role
+from app.core.config import settings
+from app.core.rate_limit import ANALYSIS_RETRY_LIMIT, limiter, user_or_ip_key
+from app.core.security import get_current_user, get_optional_user, require_role
 from app.db.session import get_db
 from app.models.problem import Problem
 from app.models.user import User, UserRole
 from app.schemas.problem import (
+    AnalysisOut,
     MyProblemItem,
     Page,
     ProblemDetailOut,
@@ -15,6 +28,7 @@ from app.schemas.problem import (
     ProblemListItem,
 )
 from app.services import problems as service
+from app.tasks.analysis import AnalysisRunner, get_analysis_runner
 
 router = APIRouter(tags=["problems"])
 log = logging.getLogger(__name__)
@@ -48,16 +62,18 @@ def list_problems(
 @router.post("/problems", response_model=ProblemDetailOut, status_code=status.HTTP_201_CREATED)
 def create_problem(
     body: ProblemIn,
+    background_tasks: BackgroundTasks,
     user: User = Depends(require_role(UserRole.submitter)),
     db: Session = Depends(get_db),
+    runner: AnalysisRunner = Depends(get_analysis_runner),
 ) -> ProblemDetailOut:
-    """Create a problem. AI analysis starts as `pending` (runs in the background, Phase 4)."""
+    """Create a problem. The AI analysis runs in the background after the response is sent."""
     try:
         problem = service.create_problem(db, user, body)
     except service.UnknownCategoryError:
         raise _BAD_CATEGORY from None
     log.info("problem.created slug=%s user_id=%s", problem.slug, user.id)
-    # FUTURE (Phase 4): schedule AI analysis background task here.
+    background_tasks.add_task(runner.run, problem.id)
     return service.problem_detail(db, problem, user)
 
 
@@ -74,9 +90,11 @@ def read_problem(
 @router.put("/problems/{slug}", response_model=ProblemDetailOut)
 def update_problem(
     body: ProblemIn,
+    background_tasks: BackgroundTasks,
     slug: str = SlugPath,
     user: User = Depends(require_role(UserRole.submitter)),
     db: Session = Depends(get_db),
+    runner: AnalysisRunner = Depends(get_analysis_runner),
 ) -> ProblemDetailOut:
     problem = _load(db, slug, user)
     try:
@@ -86,9 +104,48 @@ def update_problem(
     except service.UnknownCategoryError:
         raise _BAD_CATEGORY from None
     if rerun_analysis:
-        log.info("problem.text_changed slug=%s -> analysis pending", problem.slug)
-        # FUTURE (Phase 4): schedule AI analysis background task here.
+        log.info("problem.text_changed slug=%s -> analysis re-queued", problem.slug)
+        background_tasks.add_task(runner.run, problem.id)
     return service.problem_detail(db, problem, user)
+
+
+@router.get("/problems/{slug}/analysis", response_model=AnalysisOut)
+def read_analysis(
+    slug: str = SlugPath,
+    viewer: User | None = Depends(get_optional_user),
+    db: Session = Depends(get_db),
+) -> AnalysisOut:
+    """Status + content of the AI analysis. The frontend polls this while it is pending."""
+    problem = _load(db, slug, viewer)
+    if problem.analysis is None:
+        raise HTTPException(status_code=404, detail="No analysis for this problem")
+    return AnalysisOut.model_validate(problem.analysis)
+
+
+@router.post("/problems/{slug}/analysis/retry", response_model=AnalysisOut)
+@limiter.limit(ANALYSIS_RETRY_LIMIT, key_func=user_or_ip_key)
+def retry_analysis(
+    request: Request,  # required by the rate limiter
+    background_tasks: BackgroundTasks,
+    slug: str = SlugPath,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+    runner: AnalysisRunner = Depends(get_analysis_runner),
+) -> AnalysisOut:
+    """Re-run a failed analysis. Owner or any student; 3 per hour per user."""
+    problem = _load(db, slug, user)
+    try:
+        service.retry_analysis(db, problem, user, settings.ai_max_attempts)
+    except service.NotOwnerError:
+        raise HTTPException(
+            status_code=403, detail="Only the owner or a student can retry the analysis"
+        ) from None
+    except service.RetryNotAllowedError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from None
+    log.info("ai.analysis_retry slug=%s user_id=%s", slug, user.id)
+    background_tasks.add_task(runner.run, problem.id)
+    db.refresh(problem.analysis)
+    return AnalysisOut.model_validate(problem.analysis)
 
 
 @router.delete("/problems/{slug}", status_code=status.HTTP_204_NO_CONTENT)

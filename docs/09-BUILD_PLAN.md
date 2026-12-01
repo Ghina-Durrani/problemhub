@@ -26,9 +26,10 @@
 - [x] Basic `/problems` browse page (newest, category filter, pagination); e2e `scripts/e2e_problems.sh`
 
 ## Phase 4 — AI analysis
-- [ ] `problem_analyses` flow, background task, Anthropic client wrapper, JSON validation, retry, status polling endpoint
-- [ ] `AnalysisPanel` with pending/failed/completed states, retry button
-- [ ] Tests with mocked AI (valid, invalid JSON, timeout)
+- [x] `problem_analyses` flow, background task, Anthropic client wrapper, JSON validation, retry, status polling endpoint
+- [x] `AnalysisPanel` with pending/failed/completed states, retry button
+- [x] Tests with mocked AI (valid, invalid JSON, timeout)
+- [x] `AI_MODE=mock` for keyless development; web-search link guard; e2e `scripts/e2e_analysis.sh`
 
 ## Phase 5 — Search & discovery
 - [ ] Full-text search + filters + sorting + pagination (`GET /problems`)

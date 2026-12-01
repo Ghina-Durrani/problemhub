@@ -9,7 +9,7 @@ from app.models.analysis import AnalysisStatus, ProblemAnalysis
 from app.models.category import Category
 from app.models.problem import Problem
 from app.models.project import Project
-from app.models.user import User
+from app.models.user import User, UserRole
 from app.schemas.problem import (
     AnalysisOut,
     CategoryOut,
@@ -122,13 +122,34 @@ def update_problem(db: Session, problem: Problem, user: User, data: ProblemIn) -
     text_changed = problem.title != data.title or problem.description != data.description
     _apply(problem, data, category)
     if text_changed:
+        # New problem version -> new analysis budget (spec: one analysis per problem version).
         analysis = problem.analysis or ProblemAnalysis(problem_id=problem.id)
         analysis.status = AnalysisStatus.pending
         analysis.error = None
+        analysis.attempts = 0
         problem.analysis = analysis
     db.commit()
     db.refresh(problem)
     return text_changed
+
+
+class RetryNotAllowedError(Exception):
+    pass
+
+
+def retry_analysis(db: Session, problem: Problem, user: User, max_attempts: int) -> None:
+    """Owner or any student may retry a *failed* analysis, within the attempt limit."""
+    is_owner = problem.submitter_id == user.id
+    if not is_owner and user.role != UserRole.student:
+        raise NotOwnerError
+    analysis = problem.analysis
+    if analysis is None or analysis.status != AnalysisStatus.failed:
+        raise RetryNotAllowedError("Only a failed analysis can be retried.")
+    if analysis.attempts >= max_attempts:
+        raise RetryNotAllowedError("The retry limit for this problem has been reached.")
+    analysis.status = AnalysisStatus.pending
+    analysis.error = None
+    db.commit()
 
 
 def delete_problem(db: Session, problem: Problem, user: User) -> None:

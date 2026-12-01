@@ -32,9 +32,16 @@ class Settings(BaseSettings):
 
     frontend_origin: str = "http://localhost:3000"
 
-    # ---- AI (Phase 4) ----
+    # ---- AI analysis (Phase 4) ----
+    # "anthropic": real Claude API calls (needs ANTHROPIC_API_KEY + AI_MODEL).
+    # "mock":      deterministic placeholder analysis, no API key / no cost (dev, demos, CI).
+    ai_mode: Literal["anthropic", "mock"] = "mock"
     anthropic_api_key: str = ""
-    ai_model: str = ""
+    ai_model: str = "claude-opus-5-5"
+    ai_effort: Literal["low", "medium", "high", "xhigh", "max"] = "medium"
+    ai_timeout_seconds: float = 90.0
+    ai_web_search_max_uses: int = 5
+    ai_max_attempts: int = 3  # per problem version (spec: max 3 attempts)
 
     # ---- Email (Phase 6) ----
     resend_api_key: str = ""
@@ -57,6 +64,15 @@ class Settings(BaseSettings):
                 raise ValueError("AUTH_MODE=mock requires MOCK_GOOGLE_SECRET (>= 32 chars)")
         if self.auth_mode == "google" and not self.google_client_id:
             raise ValueError("AUTH_MODE=google requires GOOGLE_CLIENT_ID")
+        if self.ai_mode == "anthropic":
+            if not self.anthropic_api_key or self.anthropic_api_key.startswith("your-"):
+                raise ValueError("AI_MODE=anthropic requires ANTHROPIC_API_KEY")
+            if not self.ai_model.startswith("claude-"):
+                raise ValueError("AI_MODEL must be a Claude model id, e.g. claude-opus-5-5")
+        if not 10 <= self.ai_timeout_seconds <= 600:
+            raise ValueError("AI_TIMEOUT_SECONDS must be between 10 and 600")
+        if not 0 <= self.ai_web_search_max_uses <= 10:
+            raise ValueError("AI_WEB_SEARCH_MAX_USES must be between 0 and 10")
         return self
 
 

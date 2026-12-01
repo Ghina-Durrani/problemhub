@@ -287,7 +287,7 @@ def test_my_problems(client: TestClient, submitter, make_user) -> None:
     mine = client.get("/api/v1/me/problems", headers=auth_header(submitter))
     assert mine.status_code == 200
     assert [p["title"] for p in mine.json()] == [VALID["title"]]
-    assert mine.json()[0]["analysis_status"] == "pending"
+    assert mine.json()[0]["analysis_status"] == "completed"  # mock AI ran in background
     assert mine.json()[0]["project_count"] == 0
 
 

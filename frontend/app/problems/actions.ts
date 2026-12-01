@@ -6,7 +6,7 @@ import { redirect } from "next/navigation";
 import { ApiError, apiFetch } from "@/lib/api";
 import { PROBLEMS_TAG, problemTag } from "@/lib/problems";
 import { getAccessToken } from "@/lib/session";
-import type { ProblemDetail } from "@/lib/types";
+import type { Analysis, ProblemDetail } from "@/lib/types";
 import { problemSchema, type ProblemFormValues } from "@/lib/validation/problem";
 
 export type ProblemActionResult = { ok: false; message: string; field?: keyof ProblemFormValues };
@@ -58,6 +58,30 @@ export async function updateProblem(slug: string, input: unknown): Promise<Probl
   updateTag(problemTag(slug));
   updateTag(PROBLEMS_TAG);
   redirect(`/problems/${slug}?updated=1`);
+}
+
+export type RetryResult = { ok: true; analysis: Analysis } | { ok: false; message: string };
+
+/** Re-run a failed AI analysis (owner or student; backend enforces limits). */
+export async function retryAnalysis(slug: string): Promise<RetryResult> {
+  if (!SLUG_RE.test(slug)) return { ok: false, message: "Invalid problem." };
+  const token = await getAccessToken();
+  if (!token) return { ok: false, message: "Please sign in to retry the analysis." };
+  try {
+    const analysis = await apiFetch<Analysis>(`/problems/${slug}/analysis/retry`, {
+      method: "POST",
+      token,
+    });
+    updateTag(problemTag(slug));
+    return { ok: true, analysis };
+  } catch (error) {
+    if (error instanceof ApiError) {
+      if (error.status === 429) return { ok: false, message: "Too many retries. Please try again later." };
+      if (error.status === 403) return { ok: false, message: "Only the owner or a student can retry." };
+      if (error.status === 409) return { ok: false, message: error.detail };
+    }
+    return { ok: false, message: "Could not restart the analysis. Please try again." };
+  }
 }
 
 export async function deleteProblem(slug: string): Promise<ProblemActionResult> {

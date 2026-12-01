@@ -7,6 +7,7 @@ Set TEST_DATABASE_URL (compose `backend-test` service and CI do this).
 import os
 import re
 from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 
 TEST_DB_URL = os.environ.get(
@@ -20,6 +21,8 @@ os.environ["AUTH_MODE"] = "mock"
 os.environ["JWT_SECRET"] = "test-jwt-secret-for-pytest-only-0123456789abcdef"
 os.environ["MOCK_GOOGLE_SECRET"] = "test-mock-google-secret-for-pytest-0123456789"
 os.environ["GOOGLE_CLIENT_ID"] = "test-client-id.apps.googleusercontent.com"
+os.environ["AI_MODE"] = "mock"  # tests never call the real Anthropic API
+os.environ["ANTHROPIC_API_KEY"] = ""
 
 import pytest  # noqa: E402
 from alembic import command  # noqa: E402
@@ -34,6 +37,8 @@ from app.core.security import create_access_token  # noqa: E402
 from app.db.session import get_db  # noqa: E402
 from app.main import app  # noqa: E402
 from app.models.user import User, UserRole  # noqa: E402
+from app.services.ai_analysis import MockAnalysisAI  # noqa: E402
+from app.tasks.analysis import AnalysisRunner, get_analysis_runner  # noqa: E402
 
 ALEMBIC_INI = Path(__file__).resolve().parent.parent / "alembic.ini"
 
@@ -78,9 +83,30 @@ def db_session(engine: Engine) -> Iterator[Session]:
         connection.close()
 
 
+class AIHolder:
+    """Which fake AI the background analysis job uses in this test (default: MockAnalysisAI)."""
+
+    def __init__(self) -> None:
+        self.ai: object = MockAnalysisAI()
+
+
 @pytest.fixture
-def client(db_session: Session) -> Iterator[TestClient]:
+def ai(db_session: Session) -> AIHolder:
+    return AIHolder()
+
+
+@pytest.fixture
+def client(db_session: Session, ai: AIHolder) -> Iterator[TestClient]:
     app.dependency_overrides[get_db] = lambda: db_session
+
+    # Background jobs must use the test transaction and never call the real Anthropic API.
+    @contextmanager
+    def test_session() -> Iterator[Session]:
+        yield db_session
+
+    app.dependency_overrides[get_analysis_runner] = lambda: AnalysisRunner(
+        session_factory=test_session, ai_factory=lambda: ai.ai
+    )
     limiter.reset()  # rate-limit counters must not leak between tests
     with TestClient(app) as c:
         yield c

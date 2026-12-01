@@ -68,6 +68,7 @@ class AnalysisOut(BaseModel):
     complexity_reason: str | None = None
     existing_solutions: list[dict[str, Any]] | None = None
     resources: list[dict[str, Any]] | None = None
+    error: str | None = None  # our own friendly message (never raw provider output)
     updated_at: datetime
 
 

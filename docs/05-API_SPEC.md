@@ -24,8 +24,8 @@ Auto docs at `/docs` (FastAPI). Pagination: `?page=1&page_size=12` → `{ items,
 | GET | `/problems/{slug}` | public | Detail: problem + analysis + projects (summary list) |
 | PUT | `/problems/{slug}` | owner | Edit; re-run analysis if title/description changed |
 | DELETE | `/problems/{slug}` | owner | Delete (cascades) |
-| GET | `/problems/{slug}/analysis` | public | `{status, ...analysis}` for polling |
-| POST | `/problems/{slug}/analysis/retry` | owner or student | Re-run after `failed` (rate limited: 3/hour/user) |
+| GET | `/problems/{slug}/analysis` | public | `{status, summary, possible_solutions, suggested_tech, implementation_approach, complexity, complexity_reason, existing_solutions, resources, error, updated_at}` for polling |
+| POST | `/problems/{slug}/analysis/retry` | owner or student | Re-run after `failed` → analysis (`pending`). 409 if not failed or 3 attempts used; 403 other submitters; 429 after 3/hour/user |
 | GET | `/me/problems` | submitter | My problems with analysis status + project counts |
 
 Phase 3 status: `GET /problems` supports `category`, `page`, `page_size` (newest first); `q`, `complexity`, `sort` arrive in Phase 5. Body for POST/PUT: `{title (10–150), description (30–5000), category (slug), wants_to_buy, estimated_budget (≥0, 2 decimals, kept only if wants_to_buy), budget_currency (3 letters)}`. Unknown category → 422 `"Unknown category"`. `GET /problems/{slug}` with the owner's token adds `is_owner: true` and shows hidden problems to their owner. DELETE → 204.

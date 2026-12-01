@@ -62,6 +62,7 @@ export interface Analysis {
   complexity_reason: string | null;
   existing_solutions: { name: string; url: string; description: string }[] | null;
   resources: { title: string; url: string }[] | null;
+  error: string | null;
   updated_at: string;
 }
 
