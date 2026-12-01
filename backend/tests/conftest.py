@@ -39,6 +39,7 @@ from app.main import app  # noqa: E402
 from app.models.user import User, UserRole  # noqa: E402
 from app.services.ai_analysis import MockAnalysisAI  # noqa: E402
 from app.tasks.analysis import AnalysisRunner, get_analysis_runner  # noqa: E402
+from app.tasks.notifications import ProjectNotifier, get_project_notifier  # noqa: E402
 
 ALEMBIC_INI = Path(__file__).resolve().parent.parent / "alembic.ini"
 
@@ -95,8 +96,26 @@ def ai(db_session: Session) -> AIHolder:
     return AIHolder()
 
 
+class Outbox:
+    """Fake email sender: collects emails instead of sending them."""
+
+    def __init__(self) -> None:
+        self.sent: list = []
+        self.fail = False
+
+    def send(self, email) -> None:
+        if self.fail:
+            raise RuntimeError("smtp down")
+        self.sent.append(email)
+
+
 @pytest.fixture
-def client(db_session: Session, ai: AIHolder) -> Iterator[TestClient]:
+def outbox() -> Outbox:
+    return Outbox()
+
+
+@pytest.fixture
+def client(db_session: Session, ai: AIHolder, outbox: Outbox) -> Iterator[TestClient]:
     app.dependency_overrides[get_db] = lambda: db_session
 
     # Background jobs must use the test transaction and never call the real Anthropic API.
@@ -106,6 +125,9 @@ def client(db_session: Session, ai: AIHolder) -> Iterator[TestClient]:
 
     app.dependency_overrides[get_analysis_runner] = lambda: AnalysisRunner(
         session_factory=test_session, ai_factory=lambda: ai.ai
+    )
+    app.dependency_overrides[get_project_notifier] = lambda: ProjectNotifier(
+        session_factory=test_session, sender_factory=lambda: outbox
     )
     limiter.reset()  # rate-limit counters must not leak between tests
     with TestClient(app) as c:

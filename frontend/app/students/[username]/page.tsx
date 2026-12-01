@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
+import { ProjectCard } from "@/components/project-card";
 import { UserAvatar } from "@/components/user-avatar";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -89,9 +90,11 @@ async function StudentProfile({ params }: Pick<PageProps<"/students/[username]">
           {student.projects.length === 0 ? (
             <p className="text-muted-foreground">No projects showcased yet.</p>
           ) : (
-            <ul className="list-disc pl-5">
+            <ul className="grid gap-4 sm:grid-cols-2">
               {student.projects.map((p) => (
-                <li key={p.slug}>{p.title}</li>
+                <li key={p.slug}>
+                  <ProjectCard project={p} showProblem />
+                </li>
               ))}
             </ul>
           )}

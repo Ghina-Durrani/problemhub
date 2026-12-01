@@ -3,7 +3,7 @@ import type { Account } from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 import Google from "next-auth/providers/google";
 
-import { apiFetch } from "@/lib/api";
+import { apiFetch, currentClientIp } from "@/lib/api";
 import { getAuthMode, sessionMaxAgeSeconds, isHttpsSite } from "@/lib/auth-config";
 import { mockLoginSchema, mockSubject, signMockGoogleIdToken } from "@/lib/mock-google";
 import type { AuthResponse, Me } from "@/lib/types";
@@ -70,6 +70,7 @@ function buildConfig(): NextAuthConfig {
           const login = await apiFetch<AuthResponse>("/auth/google", {
             method: "POST",
             body: { id_token: idToken },
+            clientIp: await currentClientIp(),
           });
           backendLogins.set(account, login);
           return true;

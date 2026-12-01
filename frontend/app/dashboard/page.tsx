@@ -4,12 +4,13 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
 import { AnalysisStatusBadge, formatDate } from "@/components/problem-badges";
+import { ProjectCard } from "@/components/project-card";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { ApiError, apiFetch } from "@/lib/api";
 import { getAccessToken } from "@/lib/session";
-import type { Me, MyProblem } from "@/lib/types";
+import type { Me, MyProblem, ProjectSummary } from "@/lib/types";
 
 export const metadata: Metadata = { title: "Dashboard", robots: { index: false } };
 
@@ -40,7 +41,7 @@ async function Dashboard({ searchParams }: Pick<PageProps<"/dashboard">, "search
     <div className="flex flex-col gap-6">
       {deleted && (
         <p role="status" className="rounded-lg bg-muted p-3 text-sm">
-          The problem was deleted.
+          {deleted === "project" ? "The project was deleted." : "The problem was deleted."}
         </p>
       )}
       <div>
@@ -49,7 +50,7 @@ async function Dashboard({ searchParams }: Pick<PageProps<"/dashboard">, "search
           Signed in as a <strong>{me.role === "student" ? "Student" : "Problem Submitter"}</strong>.
         </p>
       </div>
-      {me.role === "student" ? <StudentDashboard me={me} /> : <SubmitterDashboard token={token} />}
+      {me.role === "student" ? <StudentDashboard me={me} token={token} /> : <SubmitterDashboard token={token} />}
     </div>
   );
 }
@@ -108,7 +109,8 @@ async function SubmitterDashboard({ token }: { token: string }) {
   );
 }
 
-function StudentDashboard({ me }: { me: Me }) {
+async function StudentDashboard({ me, token }: { me: Me; token: string }) {
+  const projects = await apiFetch<ProjectSummary[]>("/me/projects", { token });
   return (
     <>
       {me.student_profile ? (
@@ -135,10 +137,23 @@ function StudentDashboard({ me }: { me: Me }) {
       )}
       <Card>
         <CardHeader>
-          <CardTitle>My projects</CardTitle>
-          <CardDescription>Your showcased projects will appear here (Phase 6).</CardDescription>
+          <CardTitle>My projects ({projects.length})</CardTitle>
+          <CardDescription>
+            {projects.length === 0
+              ? "Pick a problem, build a solution, then press “Showcase Your Project” on its page."
+              : "Projects you have showcased."}
+          </CardDescription>
         </CardHeader>
-        <CardContent>
+        <CardContent className="flex flex-col gap-4">
+          {projects.length > 0 && (
+            <ul className="grid gap-4 sm:grid-cols-2">
+              {projects.map((p) => (
+                <li key={p.slug}>
+                  <ProjectCard project={p} showProblem />
+                </li>
+              ))}
+            </ul>
+          )}
           <Link href="/problems" className={buttonVariants()}>
             Browse problems
           </Link>

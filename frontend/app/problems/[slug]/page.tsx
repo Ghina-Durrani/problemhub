@@ -7,6 +7,7 @@ import { Suspense } from "react";
 import { AnalysisPanel } from "@/components/analysis-panel";
 import { DeleteProblemButton } from "@/components/delete-problem-button";
 import { ComplexityBadge, formatBudget, formatDate } from "@/components/problem-badges";
+import { ProjectCard } from "@/components/project-card";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -111,9 +112,11 @@ async function Problem({ params, searchParams }: PageProps<"/problems/[slug]">) 
           {problem.project_count === 0 ? (
             <p className="text-muted-foreground">No solutions yet — be the first to build one!</p>
           ) : (
-            <ul className="list-disc pl-5">
+            <ul className="grid gap-4 sm:grid-cols-2">
               {problem.projects.map((p) => (
-                <li key={p.slug}>{p.title}</li>
+                <li key={p.slug}>
+                  <ProjectCard project={p} />
+                </li>
               ))}
             </ul>
           )}

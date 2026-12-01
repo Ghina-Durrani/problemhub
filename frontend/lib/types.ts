@@ -22,9 +22,31 @@ export interface Me {
   student_profile: StudentProfile | null;
 }
 
-export interface PublicProjectSummary {
+export interface ProjectSummary {
   slug: string;
   title: string;
+  excerpt: string;
+  technologies: string[];
+  student: { username: string; name: string; avatar_url: string | null };
+  problem: { slug: string; title: string };
+  created_at: string;
+}
+
+export interface ProjectDetail {
+  id: string;
+  slug: string;
+  title: string;
+  description: string;
+  technologies: string[];
+  github_url: string | null;
+  demo_url: string | null;
+  other_links: { label: string; url: string }[];
+  media_urls: string[];
+  created_at: string;
+  updated_at: string;
+  student: { username: string; name: string; avatar_url: string | null };
+  problem: { slug: string; title: string };
+  is_owner: boolean;
 }
 
 /** GET /students/{username} — public, never contains email. */
@@ -39,7 +61,7 @@ export interface PublicStudent {
   github_url: string | null;
   portfolio_url: string | null;
   member_since: string;
-  projects: PublicProjectSummary[];
+  projects: ProjectSummary[];
 }
 
 // ---------------------------------------------------------------- problems
@@ -81,7 +103,7 @@ export interface ProblemDetail {
   is_hidden: boolean;
   is_owner: boolean;
   analysis: Analysis | null;
-  projects: PublicProjectSummary[];
+  projects: ProjectSummary[];
   project_count: number;
 }
 

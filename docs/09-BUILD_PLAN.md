@@ -32,15 +32,15 @@
 - [x] `AI_MODE=mock` for keyless development; web-search link guard; e2e `scripts/e2e_analysis.sh`
 
 ## Phase 5 — Search & discovery
-- [ ] Full-text search + filters + sorting + pagination (`GET /problems`)
-- [ ] Update `search_vector` when analysis summary arrives
-- [ ] `/problems` page, SearchBar, filters, empty states, home page
+- [x] Full-text search + filters + sorting + pagination (`GET /problems`)
+- [x] Update `search_vector` when analysis summary arrives (DB trigger, tested)
+- [x] `/problems` page, SearchBar, filters, empty states, home page
 
 ## Phase 6 — Project showcase
-- [ ] Projects CRUD, linked to problems, student-only, owner checks
-- [ ] Showcase form, project cards on problem page, project detail page, student profile project list
-- [ ] Email service + background send to submitter; notification toggle
-- [ ] Tests incl. email mocked
+- [x] Projects CRUD, linked to problems, student-only, owner checks
+- [x] Showcase form, project cards on problem page, project detail page, student profile project list
+- [x] Email service + background send to submitter; notification toggle (EMAIL_MODE=console by default)
+- [x] Tests incl. email mocked; e2e `scripts/e2e_showcase.sh`; all suites: `scripts/e2e_all.sh`
 
 ## Phase 7 — SEO & public visibility
 - [ ] `generateMetadata`, OpenGraph, JSON-LD, canonical URLs

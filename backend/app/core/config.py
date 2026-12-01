@@ -44,6 +44,8 @@ class Settings(BaseSettings):
     ai_max_attempts: int = 3  # per problem version (spec: max 3 attempts)
 
     # ---- Email (Phase 6) ----
+    # "console": log only (free, default). "resend": send via Resend (needs RESEND_API_KEY).
+    email_mode: Literal["console", "resend"] = "console"
     resend_api_key: str = ""
     email_from: str = "ProblemHub <noreply@example.com>"
 
@@ -69,6 +71,10 @@ class Settings(BaseSettings):
                 raise ValueError("AI_MODE=anthropic requires ANTHROPIC_API_KEY")
             if not self.ai_model.startswith("claude-"):
                 raise ValueError("AI_MODEL must be a Claude model id, e.g. claude-opus-5-5")
+        if self.email_mode == "resend" and (
+            not self.resend_api_key or self.resend_api_key.startswith("your-")
+        ):
+            raise ValueError("EMAIL_MODE=resend requires RESEND_API_KEY")
         if not 10 <= self.ai_timeout_seconds <= 600:
             raise ValueError("AI_TIMEOUT_SECONDS must be between 10 and 600")
         if not 0 <= self.ai_web_search_max_uses <= 10:

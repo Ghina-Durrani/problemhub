@@ -1,9 +1,10 @@
 from datetime import datetime
 from typing import Annotated
 
-from pydantic import AfterValidator, BaseModel, ConfigDict, Field, field_validator
+from pydantic import AfterValidator, BaseModel, Field, field_validator
 
 from app.schemas.common import GithubUrlStr, HttpUrlStr, clean_tags, optional_text
+from app.schemas.project import ProjectSummaryOut
 
 USERNAME_PATTERN = r"^[a-z0-9_]{3,30}$"
 
@@ -68,15 +69,6 @@ class SettingsUpdate(BaseModel):
     email_notifications: bool
 
 
-class PublicProjectSummary(BaseModel):
-    """Filled in Phase 6 (project showcase)."""
-
-    model_config = ConfigDict(from_attributes=True)
-
-    slug: str
-    title: str
-
-
 class PublicStudentProfile(BaseModel):
     """GET /students/{username} — public data only. NO email, NO internal ids."""
 
@@ -90,4 +82,4 @@ class PublicStudentProfile(BaseModel):
     github_url: str | None
     portfolio_url: str | None
     member_since: datetime
-    projects: list[PublicProjectSummary] = []
+    projects: list[ProjectSummaryOut] = []

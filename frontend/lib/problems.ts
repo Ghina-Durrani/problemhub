@@ -36,14 +36,22 @@ export async function getProblem(slug: string): Promise<ProblemDetail | null> {
   }
 }
 
-export async function getProblems(params: {
+export interface ProblemQuery {
   page: number;
   category?: string;
-}): Promise<Page<ProblemListItem>> {
+  q?: string;
+  complexity?: string;
+  sort?: string;
+}
+
+export async function getProblems(params: ProblemQuery): Promise<Page<ProblemListItem>> {
   "use cache";
   cacheLife({ revalidate: 60, expire: 3600 });
   cacheTag(PROBLEMS_TAG);
   const query = new URLSearchParams({ page: String(params.page), page_size: "12" });
   if (params.category) query.set("category", params.category);
+  if (params.q) query.set("q", params.q);
+  if (params.complexity) query.set("complexity", params.complexity);
+  if (params.sort) query.set("sort", params.sort);
   return apiFetch<Page<ProblemListItem>>(`/problems?${query}`);
 }

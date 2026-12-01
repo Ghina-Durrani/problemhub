@@ -6,6 +6,7 @@ from typing import Any
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.models.analysis import AnalysisStatus, Complexity
+from app.schemas.project import ProjectSummaryOut
 
 
 class CategoryOut(BaseModel):
@@ -70,13 +71,6 @@ class AnalysisOut(BaseModel):
     resources: list[dict[str, Any]] | None = None
     error: str | None = None  # our own friendly message (never raw provider output)
     updated_at: datetime
-
-
-class ProjectSummaryOut(BaseModel):
-    """Filled in Phase 6 (project showcase)."""
-
-    slug: str
-    title: str
 
 
 class ProblemOut(BaseModel):

@@ -4,6 +4,7 @@ from sqlalchemy.orm import Session, joinedload
 
 from app.models.user import StudentProfile, User
 from app.schemas.profile import ProfileUpdate, PublicStudentProfile
+from app.services.projects import projects_for_student
 
 
 class UsernameTakenError(Exception):
@@ -60,5 +61,5 @@ def get_public_profile(db: Session, username: str) -> PublicStudentProfile | Non
         github_url=profile.github_url,
         portfolio_url=profile.portfolio_url,
         member_since=user.created_at,
-        projects=[],  # FUTURE (Phase 6): the student's non-hidden projects
+        projects=projects_for_student(db, user.id),
     )

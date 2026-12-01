@@ -20,11 +20,15 @@ services:
       context: ./backend
       target: runtime
     env_file: .env
+    environment:
+      # Trust X-Forwarded-For only because the backend is reachable solely from the Docker
+      # network and this machine (port bound to 127.0.0.1 below), never from other hosts.
+      FORWARDED_ALLOW_IPS: "*"
     depends_on:
       db:
         condition: service_healthy
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
     security_opt:
       - no-new-privileges:true
 
@@ -44,7 +48,8 @@ services:
     build: ./frontend
     env_file: .env
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
     ports:
       - "3000:3000"
     security_opt:

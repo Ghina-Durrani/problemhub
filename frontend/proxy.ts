@@ -13,6 +13,7 @@ const PROTECTED = [
   /^\/onboarding(\/|$)/,
   /^\/problems\/new$/,
   /^\/problems\/[^/]+\/(edit|showcase)$/,
+  /^\/projects\/[^/]+\/edit$/,
 ];
 
 const authProxy = auth((req) => {

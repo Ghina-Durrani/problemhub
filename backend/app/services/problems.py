@@ -5,7 +5,7 @@ import uuid
 from sqlalchemy import Select, func, select
 from sqlalchemy.orm import Session, joinedload
 
-from app.models.analysis import AnalysisStatus, ProblemAnalysis
+from app.models.analysis import AnalysisStatus, Complexity, ProblemAnalysis
 from app.models.category import Category
 from app.models.problem import Problem
 from app.models.project import Project
@@ -184,41 +184,76 @@ def problem_out(problem: Problem, viewer: User | None) -> ProblemOut:
     return ProblemOut(**_to_out(problem, viewer))
 
 
+def _projects_for(db: Session, problem_id: uuid.UUID):
+    from app.services.projects import projects_for_problem  # local import avoids a cycle
+
+    return projects_for_problem(db, problem_id)
+
+
 def problem_detail(db: Session, problem: Problem, viewer: User | None) -> ProblemDetailOut:
     return ProblemDetailOut(
         **_to_out(problem, viewer),
         analysis=AnalysisOut.model_validate(problem.analysis) if problem.analysis else None,
-        projects=[],  # FUTURE (Phase 6): showcased projects
+        projects=_projects_for(db, problem.id),
         project_count=_project_count(db, problem.id),
     )
 
 
-def _list_query() -> Select:
-    project_count = (
+def _project_count_expr():
+    return (
         select(func.count())
         .select_from(Project)
         .where(Project.problem_id == Problem.id, Project.is_hidden.is_(False))
         .correlate(Problem)
         .scalar_subquery()
     )
-    return select(Problem, project_count.label("project_count")).options(
+
+
+def _list_query() -> Select:
+    return select(Problem, _project_count_expr().label("project_count")).options(
         joinedload(Problem.category), joinedload(Problem.analysis)
     )
 
 
 def list_problems(
-    db: Session, *, page: int, page_size: int, category: str | None = None
+    db: Session,
+    *,
+    page: int,
+    page_size: int,
+    category: str | None = None,
+    q: str | None = None,
+    complexity: Complexity | None = None,
+    sort: str | None = None,
 ) -> Page[ProblemListItem]:
-    """Public list, newest first. Full-text search, complexity filter and sorting: Phase 5."""
+    """Public search/list.
+
+    `q` uses PostgreSQL full-text search (`websearch_to_tsquery`, so quotes, OR and -minus work)
+    over title (A), description (B) and AI summary (C), ranked with `ts_rank`. The query is a
+    bound parameter - never string-built SQL.
+    """
     filters = [Problem.is_hidden.is_(False)]
     if category:
         filters.append(Problem.category.has(Category.slug == category))
+    if complexity:
+        filters.append(Problem.analysis.has(ProblemAnalysis.complexity == complexity))
+    tsquery = None
+    if q and q.strip():
+        tsquery = func.websearch_to_tsquery("english", q.strip())
+        filters.append(Problem.search_vector.op("@@")(tsquery))
+
+    sort = sort or ("relevance" if tsquery is not None else "newest")
+    if sort == "projects":
+        order = [_project_count_expr().desc(), Problem.created_at.desc()]
+    elif sort == "relevance" and tsquery is not None:
+        order = [func.ts_rank(Problem.search_vector, tsquery).desc(), Problem.created_at.desc()]
+    else:
+        order = [Problem.created_at.desc()]
 
     total = db.scalar(select(func.count()).select_from(Problem).where(*filters)) or 0
     rows = db.execute(
         _list_query()
         .where(*filters)
-        .order_by(Problem.created_at.desc(), Problem.id)
+        .order_by(*order, Problem.id)
         .offset((page - 1) * page_size)
         .limit(page_size)
     ).all()

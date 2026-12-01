@@ -28,14 +28,14 @@ Auto docs at `/docs` (FastAPI). Pagination: `?page=1&page_size=12` → `{ items,
 | POST | `/problems/{slug}/analysis/retry` | owner or student | Re-run after `failed` → analysis (`pending`). 409 if not failed or 3 attempts used; 403 other submitters; 429 after 3/hour/user |
 | GET | `/me/problems` | submitter | My problems with analysis status + project counts |
 
-Phase 3 status: `GET /problems` supports `category`, `page`, `page_size` (newest first); `q`, `complexity`, `sort` arrive in Phase 5. Body for POST/PUT: `{title (10–150), description (30–5000), category (slug), wants_to_buy, estimated_budget (≥0, 2 decimals, kept only if wants_to_buy), budget_currency (3 letters)}`. Unknown category → 422 `"Unknown category"`. `GET /problems/{slug}` with the owner's token adds `is_owner: true` and shows hidden problems to their owner. DELETE → 204.
+`GET /problems`: `q` (≤ 200 chars, PostgreSQL `websearch_to_tsquery` — supports quotes, `OR`, `-word`; searches title, description and AI summary), `category`, `complexity` (easy|medium|hard), `sort` (newest|projects|relevance; default relevance when `q` is set), `page`, `page_size` (≤ 50). Body for POST/PUT: `{title (10–150), description (30–5000), category (slug), wants_to_buy, estimated_budget (≥0, 2 decimals, kept only if wants_to_buy), budget_currency (3 letters)}`. Unknown category → 422 `"Unknown category"`. `GET /problems/{slug}` with the owner's token adds `is_owner: true` and shows hidden problems to their owner. DELETE → 204.
 
 Problem response fields: `id, slug, title, description, category{slug,name}, wants_to_buy, estimated_budget, budget_currency, created_at, submitter{display_name}` — **never email**.
 
 ## Projects
 | Method | Path | Auth | Purpose |
 |---|---|---|---|
-| POST | `/problems/{slug}/projects` | student | Showcase a project for this problem; triggers email to submitter |
+| POST | `/problems/{slug}/projects` | student | Showcase a project for this problem; triggers email to submitter. 409 if the student has no profile yet. Body: `title (5–150), description (30–5000), technologies (≤20), github_url (github.com), demo_url, other_links (≤5 {label,url}), media_urls (≤6 https)` |
 | GET | `/projects/{slug}` | public | Project detail (+ student summary + linked problem) |
 | PUT | `/projects/{slug}` | owner | Edit |
 | DELETE | `/projects/{slug}` | owner | Delete |

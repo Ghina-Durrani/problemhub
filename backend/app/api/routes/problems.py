@@ -1,4 +1,5 @@
 import logging
+from typing import Literal
 
 from fastapi import (
     APIRouter,
@@ -17,6 +18,7 @@ from app.core.config import settings
 from app.core.rate_limit import ANALYSIS_RETRY_LIMIT, limiter, user_or_ip_key
 from app.core.security import get_current_user, get_optional_user, require_role
 from app.db.session import get_db
+from app.models.analysis import Complexity
 from app.models.problem import Problem
 from app.models.user import User, UserRole
 from app.schemas.problem import (
@@ -54,9 +56,22 @@ def list_problems(
     page: int = Query(1, ge=1, le=1000),
     page_size: int = Query(12, ge=1, le=50),
     category: str | None = Query(None, max_length=50),
+    q: str | None = Query(None, max_length=200, description="Keywords (full-text search)"),
+    complexity: Complexity | None = Query(None),
+    sort: Literal["newest", "projects", "relevance"] | None = Query(
+        None, description="Default: relevance when q is given, else newest"
+    ),
     db: Session = Depends(get_db),
 ) -> Page[ProblemListItem]:
-    return service.list_problems(db, page=page, page_size=page_size, category=category)
+    return service.list_problems(
+        db,
+        page=page,
+        page_size=page_size,
+        category=category,
+        q=q,
+        complexity=complexity,
+        sort=sort,
+    )
 
 
 @router.post("/problems", response_model=ProblemDetailOut, status_code=status.HTTP_201_CREATED)

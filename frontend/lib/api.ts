@@ -23,16 +23,19 @@ interface ApiOptions {
   method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
   body?: unknown;
   token?: string | null;
+  /** End-user IP, forwarded so per-IP rate limits apply per user, not to this server. */
+  clientIp?: string | null;
 }
 
 export async function apiFetch<T>(path: string, options: ApiOptions = {}): Promise<T> {
-  const { method = "GET", body, token } = options;
+  const { method = "GET", body, token, clientIp } = options;
   const res = await fetch(`${API_BASE}${path}`, {
     method,
     headers: {
       Accept: "application/json",
       ...(body !== undefined && { "Content-Type": "application/json" }),
       ...(token && { Authorization: `Bearer ${token}` }),
+      ...(clientIp && { "X-Forwarded-For": clientIp }),
     },
     body: body !== undefined ? JSON.stringify(body) : undefined,
     signal: AbortSignal.timeout(10_000),
@@ -51,4 +54,17 @@ export async function apiFetch<T>(path: string, options: ApiOptions = {}): Promi
     throw new ApiError(res.status, detail);
   }
   return (res.status === 204 ? undefined : await res.json()) as T;
+}
+
+/** Best-effort client IP of the current request (first X-Forwarded-For hop, set by Next/Caddy). */
+export async function currentClientIp(): Promise<string | null> {
+  try {
+    const { headers } = await import("next/headers");
+    const h = await headers();
+    const first = (h.get("x-forwarded-for") ?? "").split(",")[0]?.trim();
+    const ip = first || h.get("x-real-ip") || "";
+    return /^[0-9a-fA-F:.]{3,45}$/.test(ip) ? ip : null;
+  } catch {
+    return null; // not in a request scope
+  }
 }
