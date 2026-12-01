@@ -1,0 +1,44 @@
+# syntax=docker/dockerfile:1
+# Multi-stage build: builder (wheels) -> base (non-root runtime) -> test | runtime (final, default)
+ARG PYTHON_IMAGE=python:3.12.11-slim-bookworm
+
+# ---------- builder: compile wheels for locked deps ----------
+FROM ${PYTHON_IMAGE} AS builder
+ENV PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1
+WORKDIR /build
+COPY requirements.txt .
+RUN pip wheel --wheel-dir /wheels -r requirements.txt
+
+# ---------- base: runtime deps + app code, non-root ----------
+FROM ${PYTHON_IMAGE} AS base
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    PIP_DISABLE_PIP_VERSION_CHECK=1
+RUN groupadd --system app && useradd --system --gid app --home-dir /app --no-create-home app
+WORKDIR /app
+COPY --from=builder /wheels /wheels
+RUN pip install --no-index --find-links=/wheels /wheels/* && rm -rf /wheels
+COPY --chown=app:app alembic.ini ./
+COPY --chown=app:app alembic ./alembic
+COPY --chown=app:app app ./app
+EXPOSE 8000
+
+# ---------- test: adds dev tooling + tests (used by compose profile "test" and CI) ----------
+FROM base AS test
+COPY requirements.txt requirements-dev.txt ./
+RUN pip install -r requirements-dev.txt
+COPY --chown=app:app pyproject.toml ./
+COPY --chown=app:app tests ./tests
+RUN chown app:app /app
+ENV COVERAGE_FILE=/tmp/.coverage
+USER app
+CMD ["pytest", "--cov=app", "--cov-report=term-missing"]
+
+# ---------- runtime: final production image (default target) ----------
+FROM base AS runtime
+USER app
+HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
+  CMD ["python", "-c", "import sys, urllib.request; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3).status == 200 else 1)"]
+# Apply migrations, then serve. Single process is enough for the MVP.
+CMD ["sh", "-c", "alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --port 8000 --proxy-headers"]

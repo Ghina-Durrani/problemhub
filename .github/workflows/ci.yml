@@ -1,0 +1,101 @@
+# STARTER pipeline. Claude Code: complete/adjust as the app is built. Pin action versions to exact tags/SHAs.
+name: DevSecOps CI
+on:
+  push:
+    branches: [main, "demo/**"]
+  pull_request:
+
+permissions:
+  contents: read
+  security-events: write
+
+jobs:
+  secrets:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  backend:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: backend } }
+    services:
+      postgres:
+        image: postgres:16.6-alpine
+        env:
+          POSTGRES_USER: problemhub
+          POSTGRES_PASSWORD: ci_only_password
+          POSTGRES_DB: problemhub_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U problemhub" --health-interval 5s
+          --health-timeout 5s --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgresql+psycopg://problemhub:ci_only_password@localhost:5432/problemhub_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -r requirements.txt -r requirements-dev.txt
+      - run: ruff check . && ruff format --check .
+      - run: bandit -r app -ll            # SAST: fail on medium+
+      - run: pip-audit -r requirements.txt  # SCA
+      - run: alembic check                # models and migrations must match
+        env: { DATABASE_URL: "${{ env.TEST_DATABASE_URL }}" }
+      - run: pytest --cov=app --cov-fail-under=70
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: frontend } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "24" }
+      - run: npm ci
+      - run: npm run lint
+      - run: npx next typegen && npm run typecheck
+      - run: npm audit --audit-level=high
+      - run: npm run build
+
+  iac:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: bridgecrewio/checkov-action@v12
+        with:
+          directory: .
+          framework: dockerfile
+          soft_fail: false
+
+  images:
+    needs: [secrets, backend, frontend]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t problemhub-backend:ci ./backend
+      - run: docker build -t problemhub-frontend:ci ./frontend
+      - uses: aquasecurity/trivy-action@0.28.0
+        with: { image-ref: problemhub-backend:ci, severity: "HIGH,CRITICAL", exit-code: "1" }
+      - uses: aquasecurity/trivy-action@0.28.0
+        with: { image-ref: problemhub-frontend:ci, severity: "HIGH,CRITICAL", exit-code: "1" }
+
+  compliance-gate:
+    needs: [iac]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # TODO: run conftest/OPA policies in infra/policies against Dockerfiles + docker-compose*.yml.
+      - run: echo "Add OPA/Conftest policy checks here (see docs/08-DEVSECOPS.md)"
+
+  deploy-and-dast:
+    if: github.ref == 'refs/heads/main'
+    needs: [images, compliance-gate]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # TODO: docker compose up -d inside the runner (ephemeral staging), wait for /health,
+      #       run OWASP ZAP baseline against it, upload reports, docker compose down. (No cloud — local deploy only.)
+      - run: echo "Deploy + OWASP ZAP baseline goes here"

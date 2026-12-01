@@ -1,0 +1,55 @@
+# REST API Spec — base path `/api/v1`
+
+Auth: `Authorization: Bearer <JWT>`. Errors use `{ "detail": "message" }` with proper status codes (400/401/403/404/409/422/429).
+Auto docs at `/docs` (FastAPI). Pagination: `?page=1&page_size=12` → `{ items, total, page, page_size }`.
+
+## Auth & users
+| Method | Path | Auth | Purpose |
+|---|---|---|---|
+| POST | `/auth/google` | none | Body `{id_token}` → verify, upsert user → `{access_token, user, is_new}` |
+| GET | `/me` | any user | Current user (+ student profile if any) |
+| POST | `/me/role` | user w/o role | Body `{role: "submitter"\|"student"}` — can be set once |
+| PUT | `/me/profile` | student | Create/update student profile (also updates name) |
+| PATCH | `/me/settings` | any user | `{email_notifications}` |
+| GET | `/students/{username}` | public | Public profile + their projects (no email) |
+
+## Categories
+| GET | `/categories` | public | List all categories |
+
+## Problems
+| Method | Path | Auth | Purpose |
+|---|---|---|---|
+| GET | `/problems` | public | Search/list. Query: `q`, `category` (slug), `complexity`, `sort=newest\|projects`, `page`, `page_size` |
+| POST | `/problems` | submitter | Create; returns problem; starts AI analysis in background |
+| GET | `/problems/{slug}` | public | Detail: problem + analysis + projects (summary list) |
+| PUT | `/problems/{slug}` | owner | Edit; re-run analysis if title/description changed |
+| DELETE | `/problems/{slug}` | owner | Delete (cascades) |
+| GET | `/problems/{slug}/analysis` | public | `{status, ...analysis}` for polling |
+| POST | `/problems/{slug}/analysis/retry` | owner or student | Re-run after `failed` (rate limited: 3/hour/user) |
+| GET | `/me/problems` | submitter | My problems with analysis status + project counts |
+
+Problem response fields: `id, slug, title, description, category{slug,name}, wants_to_buy, estimated_budget, budget_currency, created_at, submitter{display_name}` — **never email**.
+
+## Projects
+| Method | Path | Auth | Purpose |
+|---|---|---|---|
+| POST | `/problems/{slug}/projects` | student | Showcase a project for this problem; triggers email to submitter |
+| GET | `/projects/{slug}` | public | Project detail (+ student summary + linked problem) |
+| PUT | `/projects/{slug}` | owner | Edit |
+| DELETE | `/projects/{slug}` | owner | Delete |
+| GET | `/me/projects` | student | My projects |
+
+## SEO helpers
+| GET | `/sitemap-data` | public | `{problems:[{slug,updated_at}], projects:[...], students:[...]}` for sitemap.xml (non-hidden only) |
+| GET | `/health` | public | `{status:"ok"}` for container/CI health checks (outside `/api/v1` is fine too) |
+
+## Rate limits (slowapi)
+- `/auth/google`: 10/min/IP
+- POST/PUT/DELETE endpoints: 30/min/user
+- `analysis/retry`: 3/hour/user
+- Public GETs: 120/min/IP
+
+## Validation notes
+- URLs must be `http(s)`. Reject `javascript:` etc.
+- Strip/limit tag arrays; trim all strings.
+- Slug generation: slugify(title) + `-` + 6 random chars; ensure unique.

@@ -1,0 +1,65 @@
+# Build Plan (follow in order; tick boxes as you finish)
+
+## Phase 0 — Scaffolding
+- [x] Git repo, `.gitignore`, `.env.example`, `docker-compose.yml` (db, backend, frontend)
+- [x] Backend skeleton: FastAPI app, config, DB session, `/health`, pytest setup, ruff
+- [x] Frontend skeleton: Next.js + TS + Tailwind + shadcn/ui, layout, Navbar, ESLint
+- [x] Alembic initialised; first migration (all tables + seed categories + tsvector trigger)
+
+## Phase 1 — Auth
+- [ ] `POST /auth/google` (token verification, upsert, JWT), `get_current_user`, `require_role`
+- [ ] Auth.js Google login on frontend, session carries API token
+- [ ] `/me`, `/me/role`, onboarding page, route protection middleware
+- [ ] Tests: invalid token, expired token, role set once
+
+## Phase 2 — Student profiles
+- [ ] `PUT /me/profile`, `GET /students/{username}`
+- [ ] Profile form, public profile page, username uniqueness
+
+## Phase 3 — Problems
+- [ ] Categories endpoint
+- [ ] Problems CRUD, slug generation, owner checks, `/me/problems`
+- [ ] Problem form, detail page (original problem block), dashboard for submitters
+- [ ] Tests: create, 403 for non-owner/non-submitter, validation errors
+
+## Phase 4 — AI analysis
+- [ ] `problem_analyses` flow, background task, Anthropic client wrapper, JSON validation, retry, status polling endpoint
+- [ ] `AnalysisPanel` with pending/failed/completed states, retry button
+- [ ] Tests with mocked AI (valid, invalid JSON, timeout)
+
+## Phase 5 — Search & discovery
+- [ ] Full-text search + filters + sorting + pagination (`GET /problems`)
+- [ ] Update `search_vector` when analysis summary arrives
+- [ ] `/problems` page, SearchBar, filters, empty states, home page
+
+## Phase 6 — Project showcase
+- [ ] Projects CRUD, linked to problems, student-only, owner checks
+- [ ] Showcase form, project cards on problem page, project detail page, student profile project list
+- [ ] Email service + background send to submitter; notification toggle
+- [ ] Tests incl. email mocked
+
+## Phase 7 — SEO & public visibility
+- [ ] `generateMetadata`, OpenGraph, JSON-LD, canonical URLs
+- [ ] `sitemap.xml`, `robots.txt`, `/sitemap-data`
+- [ ] Verify pages render without JS (view-source) and hidden items are noindex
+
+## Phase 8 — Hardening
+- [ ] Rate limiting, security headers/CSP, CORS locked to frontend origin
+- [ ] Input sanitisation review, no email leakage audit, logging without PII
+- [ ] Coverage ≥ 70%
+
+## Phase 9 — DevSecOps
+- [ ] Dockerfiles (multi-stage, non-root), compose for prod
+- [ ] Complete `ci.yml` (see `08-DEVSECOPS.md`)
+- [ ] `docker-compose.prod.yml` (Caddy + internal-only DB/backend) + `scripts/deploy.sh` for local/VM deploy; Checkov on Dockerfiles passes
+- [ ] Policy-as-code + `COMPLIANCE_MATRIX.md`
+- [ ] Deploy job, ZAP baseline, reports as artifacts
+- [ ] Insecure-vs-fixed demo branches
+
+## Phase 10 — Polish
+- [ ] README with setup + architecture + screenshots
+- [ ] Seed script with sample problems/projects for the demo
+- [ ] Final E2E walkthrough: login → submit problem → AI analysis → search → showcase → email
+
+## Stretch (only if time remains)
+Image upload for projects (S3), dark mode, problem upvotes, admin moderation view, i18n (Urdu).
