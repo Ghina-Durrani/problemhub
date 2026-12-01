@@ -19,10 +19,11 @@
 - [x] Onboarding sends students to profile setup; `/settings` page; e2e `scripts/e2e_profile.sh`
 
 ## Phase 3 — Problems
-- [ ] Categories endpoint
-- [ ] Problems CRUD, slug generation, owner checks, `/me/problems`
-- [ ] Problem form, detail page (original problem block), dashboard for submitters
-- [ ] Tests: create, 403 for non-owner/non-submitter, validation errors
+- [x] Categories endpoint
+- [x] Problems CRUD, slug generation, owner checks, `/me/problems`
+- [x] Problem form, detail page (original problem block), dashboard for submitters
+- [x] Tests: create, 403 for non-owner/non-submitter, validation errors
+- [x] Basic `/problems` browse page (newest, category filter, pagination); e2e `scripts/e2e_problems.sh`
 
 ## Phase 4 — AI analysis
 - [ ] `problem_analyses` flow, background task, Anthropic client wrapper, JSON validation, retry, status polling endpoint

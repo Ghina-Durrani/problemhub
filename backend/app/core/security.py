@@ -155,6 +155,19 @@ def get_current_user(
     return user
 
 
+def get_optional_user(
+    credentials: HTTPAuthorizationCredentials | None = Depends(_bearer),
+    db: Session = Depends(get_db),
+) -> User | None:
+    """For public endpoints that show extra info to the owner. Bad/expired token = anonymous."""
+    if credentials is None or credentials.scheme.lower() != "bearer":
+        return None
+    try:
+        return db.get(User, decode_access_token(credentials.credentials))
+    except (jwt.PyJWTError, ValueError):
+        return None
+
+
 def require_role(*roles: UserRole) -> Callable[..., User]:
     """Dependency factory: `user: User = Depends(require_role(UserRole.student))`."""
 

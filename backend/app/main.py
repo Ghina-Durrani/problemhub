@@ -3,7 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 
-from app.api.routes import auth, health, students, users
+from app.api.routes import auth, categories, health, problems, students, users
 from app.core.config import settings
 from app.core.logging import configure_logging
 from app.core.rate_limit import limiter
@@ -31,4 +31,6 @@ api_router = APIRouter(prefix="/api/v1")
 api_router.include_router(auth.router)
 api_router.include_router(users.router)
 api_router.include_router(students.router)
+api_router.include_router(categories.router)
+api_router.include_router(problems.router)
 app.include_router(api_router)

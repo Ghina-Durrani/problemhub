@@ -42,6 +42,71 @@ export interface PublicStudent {
   projects: PublicProjectSummary[];
 }
 
+// ---------------------------------------------------------------- problems
+
+export interface Category {
+  slug: string;
+  name: string;
+}
+
+export type AnalysisStatus = "pending" | "processing" | "completed" | "failed";
+export type Complexity = "easy" | "medium" | "hard";
+
+export interface Analysis {
+  status: AnalysisStatus;
+  summary: string | null;
+  possible_solutions: { title: string; description: string }[] | null;
+  suggested_tech: { name: string; purpose: string }[] | null;
+  implementation_approach: string | null;
+  complexity: Complexity | null;
+  complexity_reason: string | null;
+  existing_solutions: { name: string; url: string; description: string }[] | null;
+  resources: { title: string; url: string }[] | null;
+  updated_at: string;
+}
+
+export interface ProblemDetail {
+  id: string;
+  slug: string;
+  title: string;
+  description: string;
+  category: Category;
+  wants_to_buy: boolean;
+  estimated_budget: string | null;
+  budget_currency: string;
+  created_at: string;
+  updated_at: string;
+  submitter: { display_name: string };
+  is_hidden: boolean;
+  is_owner: boolean;
+  analysis: Analysis | null;
+  projects: PublicProjectSummary[];
+  project_count: number;
+}
+
+export interface ProblemListItem {
+  slug: string;
+  title: string;
+  excerpt: string;
+  category: Category;
+  complexity: Complexity | null;
+  project_count: number;
+  wants_to_buy: boolean;
+  created_at: string;
+}
+
+export interface MyProblem extends ProblemListItem {
+  analysis_status: AnalysisStatus | null;
+  is_hidden: boolean;
+}
+
+export interface Page<T> {
+  items: T[];
+  total: number;
+  page: number;
+  page_size: number;
+}
+
 export interface AuthResponse {
   access_token: string;
   token_type: "bearer";
