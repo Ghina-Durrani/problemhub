@@ -1,6 +1,6 @@
 import type { NextConfig } from "next";
 
-import { BASIC_SECURITY_HEADERS } from "./lib/security-headers";
+import { API_SECURITY_HEADERS, BASIC_SECURITY_HEADERS } from "./lib/security-headers";
 
 const nextConfig: NextConfig = {
   // Small self-contained server for the Docker image (.next/standalone/server.js).
@@ -26,7 +26,9 @@ const nextConfig: NextConfig = {
   // Non-page responses (route handlers, static files) still get the basic headers here.
   async headers() {
     return [
-      { source: "/api/:path*", headers: BASIC_SECURITY_HEADERS },
+      // Route handlers return JSON or redirects, never pages: deny-all CSP (found by ZAP, 10038).
+      { source: "/api", headers: API_SECURITY_HEADERS },
+      { source: "/api/:path*", headers: API_SECURITY_HEADERS },
       { source: "/_next/static/:path*", headers: BASIC_SECURITY_HEADERS },
       { source: "/:file(robots.txt|sitemap.xml|favicon.ico)", headers: BASIC_SECURITY_HEADERS },
     ];

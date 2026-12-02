@@ -45,3 +45,9 @@ export const PAGE_SECURITY_HEADERS: Header[] = [
   { key: "Content-Security-Policy", value: CSP },
   ...BASIC_SECURITY_HEADERS,
 ];
+
+/** Route handlers under /api (JSON / redirects only): nothing may load or frame them. */
+export const API_SECURITY_HEADERS: Header[] = [
+  { key: "Content-Security-Policy", value: "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'" },
+  ...BASIC_SECURITY_HEADERS,
+];
