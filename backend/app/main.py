@@ -1,5 +1,6 @@
 from fastapi import APIRouter, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from prometheus_fastapi_instrumentator import Instrumentator
 from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 
@@ -12,7 +13,7 @@ from app.core.security_headers import SecurityHeadersMiddleware
 configure_logging()
 
 # Interactive API docs only outside production (smaller attack surface, no CDN scripts).
-_docs = settings.environment != "production"
+_docs = not settings.is_deployed
 app = FastAPI(
     title="ProblemHub API",
     version="0.1.0",
@@ -36,6 +37,12 @@ app.add_middleware(
 app.add_middleware(SecurityHeadersMiddleware)
 
 app.include_router(health.router)
+
+# Prometheus metrics (request count/latency per route + status). Scraped by Prometheus on the
+# internal Docker network only: the reverse proxy never routes to the backend (prod compose).
+Instrumentator(excluded_handlers=["/health", "/metrics"]).instrument(app).expose(
+    app, endpoint="/metrics", include_in_schema=False
+)
 
 # All feature routers are mounted under /api/v1.
 api_router = APIRouter(prefix="/api/v1")
