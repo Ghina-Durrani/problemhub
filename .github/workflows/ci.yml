@@ -20,6 +20,7 @@ on:
   push:
     branches: [main, "demo/**"]
   pull_request:
+  workflow_dispatch: # manual runs: gh workflow run ci.yml --ref main
 
 permissions: {}
 
@@ -351,7 +352,7 @@ jobs:
   # ---------------------------------------------------------------- 10, 11. staging deploy + DAST
   deploy-and-dast:
     name: deploy-and-dast (staging + ZAP)
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' # push or manual run on main
     needs: [pre-commit, secrets, backend, frontend, iac, compliance-gate, images, sonarqube]
     runs-on: ubuntu-latest
     timeout-minutes: 40
