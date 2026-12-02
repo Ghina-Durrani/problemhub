@@ -264,7 +264,8 @@ class AnthropicAnalysisAI:
             _collect_urls(response, searched)
             continuations += 1
         usage = getattr(response, "usage", None)
-        log.info(
+        # "tokens" here are AI usage COUNTS (integers), not credentials -> semgrep false positive.
+        log.info(  # nosemgrep: python.lang.security.audit.logging.logger-credential-leak.python-logger-credential-disclosure
             "ai.analysis_call model=%s stop=%s input_tokens=%s output_tokens=%s request_id=%s",
             getattr(response, "model", settings.ai_model),
             response.stop_reason,
