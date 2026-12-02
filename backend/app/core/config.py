@@ -18,7 +18,9 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
-    environment: Literal["development", "test", "production"] = "development"
+    # staging = production hardening (no API docs, HSTS) but mock login allowed: used by the
+    # CI DAST stage and local demos without Google credentials. production forbids mock login.
+    environment: Literal["development", "test", "staging", "production"] = "development"
     database_url: str
 
     # ---- Auth ----
@@ -51,6 +53,11 @@ class Settings(BaseSettings):
 
     log_level: str = "INFO"
     rate_limit_enabled: bool = True
+
+    @property
+    def is_deployed(self) -> bool:
+        """True for staging/production: the hardened, reverse-proxied (HTTPS) deployment."""
+        return self.environment in ("staging", "production")
 
     @model_validator(mode="after")
     def _check_security(self) -> "Settings":

@@ -42,7 +42,7 @@ class SecurityHeadersMiddleware:
                 extra = dict(BASE_HEADERS)
                 if not path.startswith(_DOCS_PATHS):
                     extra["Content-Security-Policy"] = API_CSP
-                if settings.environment == "production":
+                if settings.is_deployed:
                     extra["Strict-Transport-Security"] = HSTS
                 if has_auth:
                     # Per-user data must never be stored by shared caches or the browser.

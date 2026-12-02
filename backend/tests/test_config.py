@@ -46,3 +46,9 @@ def test_google_mode_in_production_ok() -> None:
         environment="production",
     )
     assert s.auth_mode == "google"
+
+
+def test_staging_allows_mock_login_but_is_hardened() -> None:
+    s = _settings(environment="staging")  # mock auth (default in _settings)
+    assert s.auth_mode == "mock" and s.is_deployed
+    assert not _settings(environment="development").is_deployed
