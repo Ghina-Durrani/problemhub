@@ -172,7 +172,7 @@ def extract_json(text: str) -> dict[str, Any]:
     """Strip code fences / stray prose around the JSON object and parse it."""
     cleaned = text.strip()
     if cleaned.startswith("```"):
-        cleaned = re.sub(r"^```[a-zA-Z]*\s*|\s*```$", "", cleaned)
+        cleaned = re.sub(r"(?:^```[a-zA-Z]*\s*)|(?:\s*```$)", "", cleaned)
     start, end = cleaned.find("{"), cleaned.rfind("}")
     if start == -1 or end <= start:
         raise ValueError("no JSON object in response")
