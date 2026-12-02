@@ -53,11 +53,11 @@
 - [x] Coverage ≥ 70% (96%; gate `fail_under = 70` in `backend/pyproject.toml`)
 
 ## Phase 9 — DevSecOps
-- [ ] Dockerfiles (multi-stage, non-root), compose for prod
-- [ ] Complete `ci.yml` (see `08-DEVSECOPS.md`)
-- [ ] `docker-compose.prod.yml` (Caddy + internal-only DB/backend) + `scripts/deploy.sh` for local/VM deploy; Checkov on Dockerfiles passes
+- [x] Dockerfiles (multi-stage, non-root), compose for prod
+- [x] Complete `ci.yml` (see `08-DEVSECOPS.md`)
+- [x] `docker-compose.prod.yml` (Caddy + internal-only DB/backend) + `scripts/deploy.sh` for local/VM deploy; Checkov on Dockerfiles passes
 - [ ] Policy-as-code + `COMPLIANCE_MATRIX.md`
-- [ ] Deploy job, ZAP baseline, reports as artifacts
+- [x] Deploy job, ZAP baseline, reports as artifacts
 - [ ] Insecure-vs-fixed demo branches
 
 ## Phase 10 — Polish
