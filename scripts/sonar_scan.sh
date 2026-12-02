@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# Don't run with bash -x: it prints credentials.
 # SonarQube (self-hosted Community Build, free) code quality + security analysis with a strict
 # quality gate. Same script locally and in CI. Everything runs in Docker.
 #
@@ -105,7 +106,7 @@ mkdir -p reports/coverage
 docker compose --profile test run --rm --user root -v "$ROOT/backend:/app" -v "$ROOT/reports/coverage:/out" \
   backend-test sh -c "pytest -q --cov=app --cov-report=xml:/out/backend-coverage.xml >/dev/null && echo 'sonar: backend tests ok'"
 # Coverage paths are relative to /app inside the container; Sonar needs them relative to repo root.
-sed -i 's#<source>/app</source>#<source>backend</source>#' reports/coverage/backend-coverage.xml
+sed -i 's#<source>/app/app</source>#<source>backend/app</source>#' reports/coverage/backend-coverage.xml
 docker run --rm -v "$ROOT/frontend:/w" -v problemhub_fe_nm:/w/node_modules -w /w node:24.23.0-alpine \
   sh -c "npx vitest run --coverage --coverage.reporter=lcov >/dev/null && echo 'sonar: frontend tests ok'"
 sed -i 's#^SF:/w/#SF:frontend/#' frontend/coverage/lcov.info
