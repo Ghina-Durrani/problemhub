@@ -3,13 +3,16 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
+import { JsonLd } from "@/components/json-ld";
 import { ProjectCard } from "@/components/project-card";
 import { UserAvatar } from "@/components/user-avatar";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { absoluteUrl, metaDescription, SITE_NAME } from "@/lib/seo";
 import { getStudent } from "@/lib/students";
+import type { PublicStudent } from "@/lib/types";
 
-// Public, server-rendered, indexable. Full SEO (OpenGraph, JSON-LD, sitemap) comes in Phase 7.
+// Public, server-rendered, indexable: metadata + OpenGraph + JSON-LD, listed in sitemap.xml.
 
 export async function generateMetadata({
   params,
@@ -17,10 +20,40 @@ export async function generateMetadata({
   const { username } = await params;
   const student = await getStudent(username);
   if (!student) return { title: "Student not found", robots: { index: false } };
+  const title = `${student.name} (@${student.username})`;
+  const description = metaDescription(
+    student.bio ?? `${student.name}'s student profile and projects on ProblemHub.`,
+  );
+  const url = `/students/${student.username}`;
   return {
-    title: `${student.name} (@${student.username})`,
-    description: student.bio ?? `${student.name}'s student profile and projects on ProblemHub.`,
-    alternates: { canonical: `/students/${student.username}` },
+    title,
+    description,
+    alternates: { canonical: url },
+    openGraph: { siteName: SITE_NAME, type: "profile", url, title, description, username: student.username },
+    twitter: { card: "summary", title, description },
+  };
+}
+
+function studentJsonLd(student: PublicStudent) {
+  const url = absoluteUrl(`/students/${student.username}`);
+  const sameAs = [student.github_url, student.portfolio_url].filter((u): u is string => !!u);
+  return {
+    "@context": "https://schema.org",
+    "@type": "ProfilePage",
+    url,
+    dateCreated: student.member_since,
+    mainEntity: {
+      "@type": "Person",
+      name: student.name,
+      alternateName: `@${student.username}`,
+      description: student.bio ?? undefined,
+      image: student.avatar_url ?? undefined,
+      alumniOf: student.university
+        ? { "@type": "CollegeOrUniversity", name: student.university }
+        : undefined,
+      knowsAbout: student.skills.length ? student.skills : undefined,
+      sameAs: sameAs.length ? sameAs : undefined,
+    },
   };
 }
 
@@ -44,6 +77,7 @@ async function StudentProfile({ params }: Pick<PageProps<"/students/[username]">
 
   return (
     <article className="mx-auto flex max-w-3xl flex-col gap-6">
+      <JsonLd data={studentJsonLd(student)} />
       <header className="flex flex-col gap-4 sm:flex-row sm:items-center">
         <UserAvatar name={student.name} src={student.avatar_url} size={80} />
         <div className="flex flex-col gap-1">

@@ -3,6 +3,7 @@ import { Geist, Geist_Mono } from "next/font/google";
 
 import { Navbar } from "@/components/navbar";
 import { Toaster } from "@/components/ui/sonner";
+import { SITE_NAME, SITE_URL } from "@/lib/seo";
 
 import "./globals.css";
 
@@ -16,16 +17,22 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
-const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
+const DESCRIPTION =
+  "People share real-world problems. CS/IT students turn them into semester projects and FYPs.";
 
 export const metadata: Metadata = {
-  metadataBase: new URL(siteUrl),
+  metadataBase: new URL(SITE_URL),
   title: {
     default: "ProblemHub — Turn real problems into real projects",
     template: "%s | ProblemHub",
   },
-  description:
-    "People share real-world problems. CS/IT students turn them into semester projects and FYPs.",
+  description: DESCRIPTION,
+  applicationName: SITE_NAME,
+  alternates: { canonical: "/" },
+  // Pages override title/description/url; these are the shared defaults.
+  openGraph: { siteName: SITE_NAME, locale: "en_US", type: "website", description: DESCRIPTION },
+  twitter: { card: "summary" },
+  robots: { index: true, follow: true },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

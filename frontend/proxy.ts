@@ -1,6 +1,7 @@
 import { type NextFetchEvent, type NextRequest, NextResponse } from "next/server";
 
 import { auth } from "@/auth";
+import { PAGE_SECURITY_HEADERS } from "@/lib/security-headers";
 
 /**
  * Route protection (Next 16 "proxy", formerly middleware). This is an optimistic UX check only:
@@ -47,7 +48,10 @@ type ProxyHandler = (req: NextRequest, ev: NextFetchEvent) => Promise<Response |
 
 export async function proxy(req: NextRequest, ev: NextFetchEvent) {
   const handler = (await (authProxy as unknown as Promise<ProxyHandler>)) as ProxyHandler;
-  return handler(req, ev);
+  const res = (await handler(req, ev)) ?? NextResponse.next();
+  // CSP + security headers on every page response (including redirects).
+  for (const { key, value } of PAGE_SECURITY_HEADERS) res.headers.set(key, value);
+  return res;
 }
 
 export const config = {

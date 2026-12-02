@@ -1,8 +1,18 @@
 import logging
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Path, Response, status
+from fastapi import (
+    APIRouter,
+    BackgroundTasks,
+    Depends,
+    HTTPException,
+    Path,
+    Request,
+    Response,
+    status,
+)
 from sqlalchemy.orm import Session
 
+from app.core.rate_limit import PUBLIC_READ_LIMIT, WRITE_LIMIT, limiter, user_or_ip_key
 from app.core.security import get_optional_user, require_role
 from app.db.session import get_db
 from app.models.project import Project
@@ -30,7 +40,9 @@ def _load(db: Session, slug: str, viewer: User | None) -> Project:
 @router.post(
     "/problems/{slug}/projects", response_model=ProjectOut, status_code=status.HTTP_201_CREATED
 )
+@limiter.limit(WRITE_LIMIT, key_func=user_or_ip_key)
 def create_project(
+    request: Request,  # required by the rate limiter
     body: ProjectIn,
     background_tasks: BackgroundTasks,
     slug: str = SlugPath,
@@ -59,7 +71,9 @@ def create_project(
 
 
 @router.get("/projects/{slug}", response_model=ProjectOut)
+@limiter.limit(PUBLIC_READ_LIMIT)
 def read_project(
+    request: Request,  # required by the rate limiter
     slug: str = SlugPath,
     viewer: User | None = Depends(get_optional_user),
     db: Session = Depends(get_db),
@@ -68,7 +82,9 @@ def read_project(
 
 
 @router.put("/projects/{slug}", response_model=ProjectOut)
+@limiter.limit(WRITE_LIMIT, key_func=user_or_ip_key)
 def update_project(
+    request: Request,  # required by the rate limiter
     body: ProjectIn,
     slug: str = SlugPath,
     user: User = Depends(require_role(UserRole.student)),
@@ -83,7 +99,9 @@ def update_project(
 
 
 @router.delete("/projects/{slug}", status_code=status.HTTP_204_NO_CONTENT)
+@limiter.limit(WRITE_LIMIT, key_func=user_or_ip_key)
 def delete_project(
+    request: Request,  # required by the rate limiter
     slug: str = SlugPath,
     user: User = Depends(require_role(UserRole.student)),
     db: Session = Depends(get_db),
@@ -98,7 +116,9 @@ def delete_project(
 
 
 @router.get("/me/projects", response_model=list[ProjectSummaryOut])
+@limiter.limit(PUBLIC_READ_LIMIT)
 def my_projects(
+    request: Request,  # required by the rate limiter
     user: User = Depends(require_role(UserRole.student)),
     db: Session = Depends(get_db),
 ) -> list[ProjectSummaryOut]:

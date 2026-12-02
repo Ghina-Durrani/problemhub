@@ -47,9 +47,13 @@ Problem response fields: `id, slug, title, description, category{slug,name}, wan
 
 ## Rate limits (slowapi)
 - `/auth/google`: 10/min/IP
-- POST/PUT/DELETE endpoints: 30/min/user
+- POST/PUT/PATCH/DELETE endpoints: 30/min/user (each endpoint has its own budget)
 - `analysis/retry`: 3/hour/user
-- Public GETs: 120/min/IP
+- All GETs: 120/min/IP (`/health` unlimited)
+- Exceeding a limit returns `429`. Every route has an explicit decorator (see `docs/DECISIONS.md`).
+
+## Security headers
+Every API response: `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'; ...`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, `Permissions-Policy`, COOP/CORP. `Cache-Control: no-store` whenever a bearer token is sent; HSTS in production. `/docs` and `/openapi.json` are disabled in production.
 
 ## Validation notes
 - URLs must be `http(s)`. Reject `javascript:` etc.

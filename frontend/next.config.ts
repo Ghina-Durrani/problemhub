@@ -1,5 +1,7 @@
 import type { NextConfig } from "next";
 
+import { BASIC_SECURITY_HEADERS } from "./lib/security-headers";
+
 const nextConfig: NextConfig = {
   // Small self-contained server for the Docker image (.next/standalone/server.js).
   output: "standalone",
@@ -19,7 +21,16 @@ const nextConfig: NextConfig = {
       },
     },
   },
-  // Security headers + CSP are added in Phase 8 (Hardening).
+  // Pages get CSP + security headers in proxy.ts (lib/security-headers.ts). Setting them here for
+  // pages broke immediate cache invalidation (updateTag) in Next 16, see docs/DECISIONS.md.
+  // Non-page responses (route handlers, static files) still get the basic headers here.
+  async headers() {
+    return [
+      { source: "/api/:path*", headers: BASIC_SECURITY_HEADERS },
+      { source: "/_next/static/:path*", headers: BASIC_SECURITY_HEADERS },
+      { source: "/:file(robots.txt|sitemap.xml|favicon.ico)", headers: BASIC_SECURITY_HEADERS },
+    ];
+  },
 };
 
 export default nextConfig;

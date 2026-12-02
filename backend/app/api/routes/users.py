@@ -1,8 +1,9 @@
 import logging
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy.orm import Session
 
+from app.core.rate_limit import PUBLIC_READ_LIMIT, WRITE_LIMIT, limiter, user_or_ip_key
 from app.core.security import get_current_user, require_role
 from app.db.session import get_db
 from app.models.user import User, UserRole
@@ -16,12 +17,15 @@ audit_log = logging.getLogger("audit")
 
 
 @router.get("/me", response_model=MeOut)
-def read_me(user: User = Depends(get_current_user)) -> User:
+@limiter.limit(PUBLIC_READ_LIMIT)
+def read_me(request: Request, user: User = Depends(get_current_user)) -> User:
     return user
 
 
 @router.post("/me/role", response_model=MeOut)
+@limiter.limit(WRITE_LIMIT, key_func=user_or_ip_key)
 def choose_role(
+    request: Request,  # required by the rate limiter
     body: RoleRequest,
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
@@ -38,7 +42,9 @@ def choose_role(
 
 
 @router.put("/me/profile", response_model=MeOut)
+@limiter.limit(WRITE_LIMIT, key_func=user_or_ip_key)
 def update_profile(
+    request: Request,  # required by the rate limiter
     body: ProfileUpdate,
     user: User = Depends(require_role(UserRole.student)),
     db: Session = Depends(get_db),
@@ -53,7 +59,9 @@ def update_profile(
 
 
 @router.patch("/me/settings", response_model=MeOut)
+@limiter.limit(WRITE_LIMIT, key_func=user_or_ip_key)
 def update_settings(
+    request: Request,  # required by the rate limiter
     body: SettingsUpdate,
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),

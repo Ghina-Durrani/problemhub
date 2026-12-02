@@ -24,3 +24,7 @@ addopts = "-q -p no:cacheprovider"
 
 [tool.coverage.run]
 source = ["app"]
+
+[tool.coverage.report]
+fail_under = 70  # Phase 8 gate: pytest --cov fails below 70%
+show_missing = true

@@ -6,6 +6,7 @@ import { Suspense } from "react";
 
 import { AnalysisPanel } from "@/components/analysis-panel";
 import { DeleteProblemButton } from "@/components/delete-problem-button";
+import { JsonLd } from "@/components/json-ld";
 import { ComplexityBadge, formatBudget, formatDate } from "@/components/problem-badges";
 import { ProjectCard } from "@/components/project-card";
 import { Badge } from "@/components/ui/badge";
@@ -13,20 +14,76 @@ import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { apiFetch } from "@/lib/api";
 import { getProblem } from "@/lib/problems";
+import { absoluteUrl, metaDescription, SITE_NAME } from "@/lib/seo";
 import { getAccessToken, getSession } from "@/lib/session";
 import type { ProblemDetail } from "@/lib/types";
 
-// Public, server-rendered, indexable. OpenGraph / JSON-LD / sitemap come in Phase 7.
+// Public, server-rendered, indexable: metadata + OpenGraph + JSON-LD, listed in sitemap.xml.
+// Hidden problems 404 for the public (cached data never contains them) -> not indexed.
 
 export async function generateMetadata({ params }: PageProps<"/problems/[slug]">): Promise<Metadata> {
   const { slug } = await params;
   const problem = await getProblem(slug);
   if (!problem) return { title: "Problem not found", robots: { index: false } };
+  const description = metaDescription(problem.analysis?.summary ?? problem.description);
+  const url = `/problems/${problem.slug}`;
   return {
     title: problem.title,
-    description: problem.description.slice(0, 160),
-    alternates: { canonical: `/problems/${problem.slug}` },
+    description,
+    alternates: { canonical: url },
+    openGraph: {
+      siteName: SITE_NAME,
+      type: "article",
+      url,
+      title: problem.title,
+      description,
+      publishedTime: problem.created_at,
+      modifiedTime: problem.updated_at,
+      section: problem.category.name,
+    },
+    twitter: { card: "summary", title: problem.title, description },
   };
+}
+
+function problemJsonLd(problem: ProblemDetail) {
+  const url = absoluteUrl(`/problems/${problem.slug}`);
+  return [
+    {
+      "@context": "https://schema.org",
+      "@type": "CreativeWork",
+      "@id": url,
+      url,
+      name: problem.title,
+      description: metaDescription(problem.description, 500),
+      abstract: problem.analysis?.summary ?? undefined,
+      genre: problem.category.name,
+      dateCreated: problem.created_at,
+      dateModified: problem.updated_at,
+      author: { "@type": "Person", name: problem.submitter.display_name },
+      keywords: problem.analysis?.suggested_tech?.map((t) => t.name).join(", ") || undefined,
+      // Each showcased project is a work based on this problem.
+      workExample: problem.projects.map((p) => ({
+        "@type": "SoftwareSourceCode",
+        name: p.title,
+        url: absoluteUrl(`/projects/${p.slug}`),
+      })),
+      isPartOf: { "@type": "WebSite", name: SITE_NAME, url: absoluteUrl("/") },
+    },
+    {
+      "@context": "https://schema.org",
+      "@type": "BreadcrumbList",
+      itemListElement: [
+        { "@type": "ListItem", position: 1, name: "Problems", item: absoluteUrl("/problems") },
+        {
+          "@type": "ListItem",
+          position: 2,
+          name: problem.category.name,
+          item: absoluteUrl(`/problems?category=${problem.category.slug}`),
+        },
+        { "@type": "ListItem", position: 3, name: problem.title, item: url },
+      ],
+    },
+  ];
 }
 
 export default function ProblemPage({ params, searchParams }: PageProps<"/problems/[slug]">) {
@@ -46,6 +103,7 @@ async function Problem({ params, searchParams }: PageProps<"/problems/[slug]">) 
 
   return (
     <article className="mx-auto flex max-w-4xl flex-col gap-6">
+      <JsonLd data={problemJsonLd(problem)} />
       {(created || updated) && (
         <p role="status" className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-900 dark:bg-emerald-950 dark:text-emerald-200">
           {created

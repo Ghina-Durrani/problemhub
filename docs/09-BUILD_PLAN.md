@@ -43,14 +43,14 @@
 - [x] Tests incl. email mocked; e2e `scripts/e2e_showcase.sh`; all suites: `scripts/e2e_all.sh`
 
 ## Phase 7 — SEO & public visibility
-- [ ] `generateMetadata`, OpenGraph, JSON-LD, canonical URLs
-- [ ] `sitemap.xml`, `robots.txt`, `/sitemap-data`
-- [ ] Verify pages render without JS (view-source) and hidden items are noindex
+- [x] `generateMetadata`, OpenGraph, JSON-LD, canonical URLs
+- [x] `sitemap.xml`, `robots.txt`, `/sitemap-data`
+- [x] Verify pages render without JS (view-source) and hidden items are noindex
 
 ## Phase 8 — Hardening
-- [ ] Rate limiting, security headers/CSP, CORS locked to frontend origin
-- [ ] Input sanitisation review, no email leakage audit, logging without PII
-- [ ] Coverage ≥ 70%
+- [x] Rate limiting, security headers/CSP, CORS locked to frontend origin
+- [x] Input sanitisation review, no email leakage audit, logging without PII
+- [x] Coverage ≥ 70% (96%; gate `fail_under = 70` in `backend/pyproject.toml`)
 
 ## Phase 9 — DevSecOps
 - [ ] Dockerfiles (multi-stage, non-root), compose for prod

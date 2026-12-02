@@ -15,7 +15,13 @@ from fastapi import (
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
-from app.core.rate_limit import ANALYSIS_RETRY_LIMIT, limiter, user_or_ip_key
+from app.core.rate_limit import (
+    ANALYSIS_RETRY_LIMIT,
+    PUBLIC_READ_LIMIT,
+    WRITE_LIMIT,
+    limiter,
+    user_or_ip_key,
+)
 from app.core.security import get_current_user, get_optional_user, require_role
 from app.db.session import get_db
 from app.models.analysis import Complexity
@@ -56,7 +62,9 @@ def _load(db: Session, slug: str, viewer: User | None) -> Problem:
 
 
 @router.get("/problems", response_model=Page[ProblemListItem])
+@limiter.limit(PUBLIC_READ_LIMIT)
 def list_problems(
+    request: Request,  # required by the rate limiter
     page: int = Query(1, ge=1, le=1000),
     page_size: int = Query(12, ge=1, le=50),
     category: str | None = Query(None, max_length=50),
@@ -79,7 +87,9 @@ def list_problems(
 
 
 @router.post("/problems", response_model=ProblemDetailOut, status_code=status.HTTP_201_CREATED)
+@limiter.limit(WRITE_LIMIT, key_func=user_or_ip_key)
 def create_problem(
+    request: Request,  # required by the rate limiter
     body: ProblemIn,
     background_tasks: BackgroundTasks,
     user: User = Depends(require_role(*PROBLEM_POSTERS)),
@@ -97,7 +107,9 @@ def create_problem(
 
 
 @router.get("/problems/{slug}", response_model=ProblemDetailOut)
+@limiter.limit(PUBLIC_READ_LIMIT)
 def read_problem(
+    request: Request,  # required by the rate limiter
     slug: str = SlugPath,
     viewer: User | None = Depends(get_optional_user),
     db: Session = Depends(get_db),
@@ -107,7 +119,9 @@ def read_problem(
 
 
 @router.put("/problems/{slug}", response_model=ProblemDetailOut)
+@limiter.limit(WRITE_LIMIT, key_func=user_or_ip_key)
 def update_problem(
+    request: Request,  # required by the rate limiter
     body: ProblemIn,
     background_tasks: BackgroundTasks,
     slug: str = SlugPath,
@@ -129,7 +143,9 @@ def update_problem(
 
 
 @router.get("/problems/{slug}/analysis", response_model=AnalysisOut)
+@limiter.limit(PUBLIC_READ_LIMIT)
 def read_analysis(
+    request: Request,  # required by the rate limiter
     slug: str = SlugPath,
     viewer: User | None = Depends(get_optional_user),
     db: Session = Depends(get_db),
@@ -168,7 +184,9 @@ def retry_analysis(
 
 
 @router.delete("/problems/{slug}", status_code=status.HTTP_204_NO_CONTENT)
+@limiter.limit(WRITE_LIMIT, key_func=user_or_ip_key)
 def delete_problem(
+    request: Request,  # required by the rate limiter
     slug: str = SlugPath,
     user: User = Depends(require_role(*PROBLEM_POSTERS)),
     db: Session = Depends(get_db),
@@ -183,7 +201,9 @@ def delete_problem(
 
 
 @router.get("/me/problems", response_model=list[MyProblemItem])
+@limiter.limit(PUBLIC_READ_LIMIT)
 def my_problems(
+    request: Request,  # required by the rate limiter
     user: User = Depends(require_role(*PROBLEM_POSTERS)),
     db: Session = Depends(get_db),
 ) -> list[MyProblemItem]:
