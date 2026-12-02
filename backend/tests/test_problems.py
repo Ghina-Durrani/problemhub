@@ -66,7 +66,9 @@ def test_submitter_creates_problem(client: TestClient, submitter) -> None:
 
 
 def test_same_title_gets_unique_slugs(client: TestClient, submitter) -> None:
-    assert _create(client, submitter)["slug"] != _create(client, submitter)["slug"]
+    first = _create(client, submitter)["slug"]
+    second = _create(client, submitter)["slug"]
+    assert first != second
 
 
 def test_budget_dropped_when_not_buying(client: TestClient, submitter) -> None:
