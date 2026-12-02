@@ -1,5 +1,7 @@
 # ProblemHub (working name)
 
+[![DevSecOps CI](https://github.com/Ghina-Durrani/problemhub/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Ghina-Durrani/problemhub/actions/workflows/ci.yml)
+
 A platform where people post real-world problems and CS/IT students build and showcase solutions. Includes AI problem analysis, searchable problem board, project showcase, SEO-friendly public pages, and a full DevSecOps pipeline.
 
 ## For the teammate using Claude Code — start here
