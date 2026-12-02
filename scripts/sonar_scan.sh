@@ -108,8 +108,11 @@ docker compose --profile test run --rm --user root -v "$ROOT/backend:/app" -v "$
 # Coverage paths are relative to /app inside the container; Sonar needs them relative to repo root.
 sed -i 's#<source>/app/app</source>#<source>backend/app</source>#' reports/coverage/backend-coverage.xml
 docker run --rm -v "$ROOT/frontend:/w" -v problemhub_fe_nm:/w/node_modules -w /w node:24.23.0-alpine \
-  sh -c "npx vitest run --coverage --coverage.reporter=lcov >/dev/null && echo 'sonar: frontend tests ok'"
-sed -i 's#^SF:/w/#SF:frontend/#' frontend/coverage/lcov.info
+  sh -c "{ [ -x node_modules/.bin/vitest ] || npm ci --no-audit --no-fund >/dev/null; } &&
+    npx vitest run --coverage --coverage.reporter=lcov >/dev/null &&
+    sed -i 's#^SF:/w/#SF:frontend/#' coverage/lcov.info && echo 'sonar: frontend tests ok'"
+# (npm ci fills an empty node_modules volume, e.g. in CI. The sed runs inside the container
+# because coverage/ is created there and may not be writable by the host user.)
 
 # ---- 4. scan (fails if the quality gate fails) ----
 TOKEN_NAME="scan-$(date +%s)"
