@@ -1,9 +1,9 @@
 # syntax=docker/dockerfile:1
 # Multi-stage build: builder (wheels) -> base (non-root runtime) -> test | runtime (final, default)
-ARG PYTHON_IMAGE=python:3.12.11-slim-bookworm
+# Base image pinned by tag AND digest (immutable). Update both together (Dependabot does).
 
 # ---------- builder: compile wheels for locked deps ----------
-FROM ${PYTHON_IMAGE} AS builder
+FROM python:3.12.16-slim-bookworm@sha256:44cf1793efa7c7a476bb0f2cff81443f4a072c90c1cb127e2924933daa3e8c64 AS builder
 ENV PIP_DISABLE_PIP_VERSION_CHECK=1
 WORKDIR /build
 COPY requirements.txt .
@@ -13,12 +13,16 @@ RUN --mount=type=cache,target=/root/.cache/pip \
     pip wheel --retries 10 --timeout 120 --wheel-dir /wheels -r requirements.txt
 
 # ---------- base: runtime deps + app code, non-root ----------
-FROM ${PYTHON_IMAGE} AS base
+FROM python:3.12.16-slim-bookworm@sha256:44cf1793efa7c7a476bb0f2cff81443f4a072c90c1cb127e2924933daa3e8c64 AS base
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PIP_NO_CACHE_DIR=1 \
     PIP_DISABLE_PIP_VERSION_CHECK=1
-RUN groupadd --system app && useradd --system --gid app --home-dir /app --no-create-home app
+# Apply Debian security updates published after the base image was built (Trivy gate).
+RUN apt-get update \
+    && apt-get upgrade -y --no-install-recommends \
+    && rm -rf /var/lib/apt/lists/* \
+    && groupadd --system app && useradd --system --gid app --home-dir /app --no-create-home app
 WORKDIR /app
 COPY --from=builder /wheels /wheels
 RUN pip install --no-index --find-links=/wheels /wheels/* && rm -rf /wheels
