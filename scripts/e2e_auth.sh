@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # Usage: docker compose up -d   (with AUTH_MODE=mock)   then   bash scripts/e2e_auth.sh
 # End-to-end Phase 1 auth check against the running compose stack (mock mode).
-B=http://localhost:3000
+B=${E2E_BASE_URL:-http://localhost:3000}
+DC=${E2E_COMPOSE:-docker compose}  # staging: see scripts/e2e_staging.sh
+if [[ $B == https://* ]]; then curl() { command curl -k "$@"; }; fi  # Caddy local CA
 J=$(mktemp); J2=$(mktemp)
 pass=0; fail=0
 ok()   { echo "  PASS  $1"; pass=$((pass+1)); }
@@ -86,8 +88,8 @@ hasnt "open redirect blocked"               "$r" "evil.example.com"
 J5=$(mktemp); cp "$J" "$J5"; sed -i -E 's/(authjs\.session-token\t)(.{10})/\1XXXXXXXXXX/' "$J5"
 check "tampered cookie -> treated as anonymous" "$(curl -s -b "$J5" $B/api/auth/session)" "null"
 check "tampered cookie: /dashboard -> /login" "$(loc -b "$J5" $B/dashboard)" "307 $B/login?callbackUrl=%2Fdashboard"
-check "backend /me without token = 401"     "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8000/api/v1/me)" "401"
-check "backend rejects forged id_token"     "$(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' -d '{"id_token":"eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ4In0.forgedsignatureforged"}' http://localhost:8000/api/v1/auth/google)" "401"
+check "backend /me without token = 401"     "$(curl -s -o /dev/null -w '%{http_code}' ${E2E_API_URL:-http://localhost:8000}/api/v1/me)" "401"
+check "backend rejects forged id_token"     "$(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' -d '{"id_token":"eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ4In0.forgedsignatureforged"}' ${E2E_API_URL:-http://localhost:8000}/api/v1/auth/google)" "401"  # gitleaks:allow (fake forged JWT for a negative test)
 
 echo "== Sign out"
 t=$(csrf "$J")

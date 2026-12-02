@@ -3,9 +3,11 @@
 # Usage: docker compose up -d   (AUTH_MODE=mock)   then   bash scripts/e2e_profile.sh
 set -u
 cd "$(dirname "$0")/.."
-B=http://localhost:3000
-API=http://localhost:8000/api/v1
-SECRET=$(grep '^MOCK_GOOGLE_SECRET=' .env | cut -d= -f2-)
+B=${E2E_BASE_URL:-http://localhost:3000}
+DC=${E2E_COMPOSE:-docker compose}  # staging: see scripts/e2e_staging.sh
+if [[ $B == https://* ]]; then curl() { command curl -k "$@"; }; fi  # Caddy local CA
+API=${E2E_API_URL:-http://localhost:8000}/api/v1
+SECRET=$(grep '^MOCK_GOOGLE_SECRET=' "${ENV_FILE:-.env}" | cut -d= -f2-)
 pass=0; fail=0
 ok()   { echo "  PASS  $1"; pass=$((pass+1)); }
 bad()  { echo "  FAIL  $1  ($2)"; fail=$((fail+1)); }
@@ -71,7 +73,7 @@ has   "username in HTML" "$html" "@$USER"
 has   "university in HTML" "$html" "NUST"
 has   "skill in HTML" "$html" "FastAPI"
 has   "<title> set" "$html" "<title>Sara Ahmed (@$USER) | ProblemHub</title>"
-has   "canonical URL" "$html" "rel=\"canonical\" href=\"http://localhost:3000/students/$USER\""
+has   "canonical URL" "$html" "rel=\"canonical\" href=\"$B/students/$USER\""
 has   "external links are nofollow/noopener" "$html" 'rel="noopener noreferrer nofollow ugc"'
 hasnt "no email in HTML" "$html" "$EMAIL"
 hasnt "bio HTML is escaped (no raw <b>)" "$html" "<b>small</b>"
@@ -87,7 +89,7 @@ hasnt "real profile is indexable" "$html" 'content="noindex"'
 
 echo "== Profile form via the UI (login form -> onboarding -> saveProfile server action)"
 J=$(mktemp)
-action_id() { docker compose exec -T frontend node -e "const m=require('/app/.next/server/server-reference-manifest.json').node; for (const [id,v] of Object.entries(m)) if (v.exportedName==='$1') console.log(id)"; }
+action_id() { $DC exec -T frontend node -e "const m=require('/app/.next/server/server-reference-manifest.json').node; for (const [id,v] of Object.entries(m)) if (v.exportedName==='$1') console.log(id)"; }
 form_aid() { perl -0ne 'while (/<form\b.*?<\/form>/gs) { my $f=$&; if ($f =~ /name="\Q'"$1"'\E"/ && $f =~ /name="(\$ACTION_ID_[^"]+)"/) { print $1; exit } }'; }
 UEMAIL="ui-$TS@example.com"; UUSER="ui_$TS"
 a=$(curl -s "$B/login" | form_aid callbackUrl)

@@ -3,17 +3,20 @@
 # Usage: docker compose up -d   (AUTH_MODE=mock)   then   bash scripts/e2e_problems.sh
 set -u
 cd "$(dirname "$0")/.."
-B=http://localhost:3000
-API=http://localhost:8000/api/v1
+B=${E2E_BASE_URL:-http://localhost:3000}
+DC=${E2E_COMPOSE:-docker compose}  # staging: see scripts/e2e_staging.sh
+if [[ $B == https://* ]]; then curl() { command curl -k "$@"; }; fi  # Caddy local CA
+API=${E2E_API_URL:-http://localhost:8000}/api/v1
 pass=0; fail=0
 ok()   { echo "  PASS  $1"; pass=$((pass+1)); }
 bad()  { echo "  FAIL  $1  ($2)"; fail=$((fail+1)); }
 check(){ if [ "$2" = "$3" ]; then ok "$1"; else bad "$1" "got '$2' want '$3'"; fi; }
 has()  { if printf '%s' "$2" | grep -q -- "$3"; then ok "$1"; else bad "$1" "missing '$3'"; fi; }
 hasnt(){ if printf '%s' "$2" | grep -q -- "$3"; then bad "$1" "found '$3'"; else ok "$1"; fi; }
+lc() { printf '%s' "$1" | tr '[:upper:]' '[:lower:]'; }  # header names: case-insensitive (HTTP)
 code() { curl -s -o /dev/null -w '%{http_code}' "$@"; }
 form_aid() { perl -0ne 'while (/<form\b.*?<\/form>/gs) { my $f=$&; if ($f =~ /name="\Q'"$1"'\E"/ && $f =~ /name="(\$ACTION_ID_[^"]+)"/) { print $1; exit } }'; }
-action_id() { docker compose exec -T frontend node -e "const m=require('/app/.next/server/server-reference-manifest.json').node; for (const [id,v] of Object.entries(m)) if (v.exportedName==='$1') console.log(id)"; }
+action_id() { $DC exec -T frontend node -e "const m=require('/app/.next/server/server-reference-manifest.json').node; for (const [id,v] of Object.entries(m)) if (v.exportedName==='$1') console.log(id)"; }
 signup() { # jar email name role
   local a; a=$(curl -s "$B/login" | form_aid callbackUrl)
   curl -s -o /dev/null -c "$1" -b "$1" -H "Origin: $B" -X POST "$B/login" -F "$a=" -F "email=$2" -F "name=$3" -F "callbackUrl=/dashboard"
@@ -43,11 +46,11 @@ check "anonymous -> login" "$(curl -s -o /dev/null -w '%{http_code} %{redirect_u
 echo "== Create via server action"
 r=$(act "$OWNER" /problems/new "$CREATE" "[$PROBLEM]")
 SLUG=$(printf '%s' "$r" | grep -i '^x-action-redirect:' | sed -E 's#.*/problems/([a-z0-9-]+).*#\1#' | tr -d '\r')
-has   "redirects to the new problem page" "$r" "x-action-redirect: /problems/$SLUG?created=1"
+has   "redirects to the new problem page" "$(lc "$r")" "x-action-redirect: /problems/$SLUG?created=1"
 [[ "$SLUG" =~ ^clinic-queue-management-$TS-[a-z0-9]{6}$ ]] && ok "SEO slug: $SLUG" || bad "slug format" "$SLUG"
 r=$(act "$STUDENT" /problems/new "$CREATE" "[${PROBLEM/Clinic queue management/Hostel mess queue}]")
 SSLUG=$(printf '%s' "$r" | grep -i '^x-action-redirect:' | sed -E 's#.*/problems/([a-z0-9-]+).*#\1#' | tr -d '\r')
-has   "student can post a problem" "$r" "x-action-redirect: /problems/hostel-mess-queue"
+has   "student can post a problem" "$(lc "$r")" "x-action-redirect: /problems/hostel-mess-queue"
 SP=$(curl -s -b "$STUDENT" "$B/problems/$SSLUG")
 has   "student owner sees Edit on own problem" "$SP" "/problems/$SSLUG/edit"
 hasnt "no Showcase button on own problem" "$SP" "Showcase Your Project"
@@ -55,7 +58,7 @@ has   "showcase page blocks own problem" "$(curl -s -b "$STUDENT" "$B/problems/$
 has   "student dashboard lists own problems" "$(curl -s -b "$STUDENT" "$B/dashboard")" "My problems"
 # Exactly what the browser form sends when "interested in buying" is NOT ticked (budget -> null).
 r=$(act "$OWNER" /problems/new "$CREATE" '[{"title":"Not buying, just sharing '"$TS"'","description":"A problem posted without any interest in buying a solution.","category":"other","wants_to_buy":false,"estimated_budget":null,"budget_currency":"USD"}]')
-has   "submit without buying interest works (regression)" "$r" "x-action-redirect: /problems/"
+has   "submit without buying interest works (regression)" "$(lc "$r")" "x-action-redirect: /problems/"
 r=$(act "$OWNER" /problems/new "$CREATE" '[{"title":"short","description":"too short","category":"x","wants_to_buy":false,"estimated_budget":"","budget_currency":"USD"}]')
 has   "invalid input refused by server action" "$r" '"ok":false'
 
@@ -91,7 +94,7 @@ r=$(act "$OTHER" "/problems/$SLUG/edit" "$UPDATE" "[\"$SLUG\",$UPD]")
 has   "non-owner update refused (403)" "$r" "not allowed"
 sleep 1
 r=$(act "$OWNER" "/problems/$SLUG/edit" "$UPDATE" "[\"$SLUG\",$UPD]")
-has   "owner update redirects back" "$r" "x-action-redirect: /problems/$SLUG?updated=1"
+has   "owner update redirects back" "$(lc "$r")" "x-action-redirect: /problems/$SLUG?updated=1"
 P=$(curl -s "$B/problems/$SLUG")
 has   "new title visible at once" "$P" "$NEWTITLE"
 has   "slug unchanged" "$(code "$B/problems/$SLUG")" "200"
@@ -117,7 +120,7 @@ r=$(act "$OTHER" "/problems/$SLUG" "$DELETE" "[\"$SLUG\"]")
 has   "non-owner delete refused" "$r" "not allowed"
 check "still there" "$(code "$API/problems/$SLUG")" "200"
 r=$(act "$OWNER" "/problems/$SLUG" "$DELETE" "[\"$SLUG\"]")
-has   "owner delete -> dashboard" "$r" "x-action-redirect: /dashboard?deleted=1"
+has   "owner delete -> dashboard" "$(lc "$r")" "x-action-redirect: /dashboard?deleted=1"
 check "gone from API" "$(code "$API/problems/$SLUG")" "404"
 has   "page shows not-found" "$(curl -s "$B/problems/$SLUG")" "Page not found"
 hasnt "gone from list" "$(curl -s "$B/problems")" "$NEWTITLE"

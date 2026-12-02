@@ -4,8 +4,10 @@
 # Usage: docker compose up -d   (AUTH_MODE=mock)   then   bash scripts/e2e_analysis.sh
 set -u
 cd "$(dirname "$0")/.."
-B=http://localhost:3000
-API=http://localhost:8000/api/v1
+B=${E2E_BASE_URL:-http://localhost:3000}
+DC=${E2E_COMPOSE:-docker compose}  # staging: see scripts/e2e_staging.sh
+if [[ $B == https://* ]]; then curl() { command curl -k "$@"; }; fi  # Caddy local CA
+API=${E2E_API_URL:-http://localhost:8000}/api/v1
 pass=0; fail=0
 ok()   { echo "  PASS  $1"; pass=$((pass+1)); }
 bad()  { echo "  FAIL  $1  ($2)"; fail=$((fail+1)); }
@@ -14,7 +16,7 @@ has()  { if printf '%s' "$2" | grep -q -- "$3"; then ok "$1"; else bad "$1" "mis
 hasnt(){ if printf '%s' "$2" | grep -q -- "$3"; then bad "$1" "found '$3'"; else ok "$1"; fi; }
 code() { curl -s -o /dev/null -w '%{http_code}' "$@"; }
 form_aid() { perl -0ne 'while (/<form\b.*?<\/form>/gs) { my $f=$&; if ($f =~ /name="\Q'"$1"'\E"/ && $f =~ /name="(\$ACTION_ID_[^"]+)"/) { print $1; exit } }'; }
-action_id() { docker compose exec -T frontend node -e "const m=require('/app/.next/server/server-reference-manifest.json').node; for (const [id,v] of Object.entries(m)) if (v.exportedName==='$1') console.log(id)"; }
+action_id() { $DC exec -T frontend node -e "const m=require('/app/.next/server/server-reference-manifest.json').node; for (const [id,v] of Object.entries(m)) if (v.exportedName==='$1') console.log(id)"; }
 signup() { local a; a=$(curl -s "$B/login" | form_aid callbackUrl)
   curl -s -o /dev/null -c "$1" -b "$1" -H "Origin: $B" -X POST "$B/login" -F "$a=" -F "email=$2" -F "name=$3" -F "callbackUrl=/dashboard"
   a=$(curl -s -b "$1" "$B/onboarding" | form_aid role)
@@ -22,7 +24,7 @@ signup() { local a; a=$(curl -s "$B/login" | form_aid callbackUrl)
 act() { curl -s -i -c "$1" -b "$1" -X POST "$B$2" -H "Origin: $B" -H "Next-Action: $3" \
     -H "Accept: text/x-component" -H "Content-Type: text/plain;charset=UTF-8" --data "$4"; }
 
-MODE=$(docker compose exec -T backend printenv AI_MODE | tr -d '\r'); echo "AI_MODE=${MODE:-mock}"
+MODE=$($DC exec -T backend printenv AI_MODE | tr -d '\r'); echo "AI_MODE=${MODE:-mock}"
 TS=$(date +%s); OWNER=$(mktemp); STUDENT=$(mktemp)
 signup "$OWNER" "ai-owner-$TS@example.com" "Asma Owner" submitter
 signup "$STUDENT" "ai-stud-$TS@example.com" "Bilal Student" student
