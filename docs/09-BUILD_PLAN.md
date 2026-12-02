@@ -56,7 +56,7 @@
 - [x] Dockerfiles (multi-stage, non-root), compose for prod
 - [x] Complete `ci.yml` (see `08-DEVSECOPS.md`)
 - [x] `docker-compose.prod.yml` (Caddy + internal-only DB/backend) + `scripts/deploy.sh` for local/VM deploy; Checkov on Dockerfiles passes
-- [ ] Policy-as-code + `COMPLIANCE_MATRIX.md`
+- [x] Policy-as-code + `COMPLIANCE_MATRIX.md`
 - [x] Deploy job, ZAP baseline, reports as artifacts
 - [ ] Insecure-vs-fixed demo branches
 

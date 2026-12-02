@@ -14,6 +14,12 @@ A platform where people post real-world problems and CS/IT students build and sh
 4. After each phase use prompts like: "Continue with the next phase" or "Review Phase N against docs/02-REQUIREMENTS.md and fix gaps".
 5. Fill `.env` (copy from `.env.example`; generate secrets with `openssl rand -hex 32`). Login works out of the box in **mock mode** (`AUTH_MODE=mock`, no Google account needed). For real Google Sign-In follow `docs/GOOGLE_OAUTH_SETUP.md`. Later phases need an Anthropic API key and a Resend key (or SMTP).
 
+## Pre-commit hooks (once per clone)
+```bash
+pip install pre-commit && pre-commit install
+```
+On every commit this runs gitleaks, detect-private-key, ruff (lint + format) on `backend/`, hadolint on the Dockerfiles (needs Docker running), check-yaml, end-of-file-fixer and trailing-whitespace (config: `.pre-commit-config.yaml`). Run `pre-commit run --all-files` to check everything. CI runs the same command, so commits that skip the hooks still fail the pipeline.
+
 ## Tips
 - Use `/clear` between phases to keep context small; `CLAUDE.md` reloads automatically.
 - If something is ambiguous, Claude should write the decision to `docs/DECISIONS.md`.
