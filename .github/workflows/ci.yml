@@ -1,11 +1,12 @@
 # DevSecOps pipeline (docs/08-DEVSECOPS.md). Every gate must pass before the deploy + DAST stage.
 #
-#   secrets ─┐
-#   backend ─┼─ sonarqube ─┐
-#   frontend ┘             │
-#   iac ───────────────────┼─ deploy-and-dast (main only) ─ summary (always)
-#   compliance-gate ───────┤
-#   images ────────────────┘
+#   backend ──┬─ sonarqube ─┐
+#   frontend ─┘             │
+#   pre-commit ─────────────┤
+#   secrets ────────────────┼─ deploy-and-dast (main only) ─ summary (always)
+#   iac ────────────────────┤
+#   compliance-gate ────────┤
+#   images ─────────────────┘
 #
 # Conventions:
 # - Actions are pinned to a full commit SHA (version in the comment). Tool images are pinned by version.
@@ -34,6 +35,36 @@ env:
   TRIVY_IMAGE: aquasec/trivy:0.77.0
 
 jobs:
+  # ---------------------------------------------------------------- pre-commit hooks
+  pre-commit:
+    name: pre-commit (all hooks, all files)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/pre-commit
+          key: pre-commit-${{ hashFiles('.pre-commit-config.yaml') }}
+      - run: pip install pre-commit==4.7.0
+      - name: Run every hook on every file (same config as developers' machines)
+        run: |
+          mkdir -p reports
+          pre-commit run --all-files --show-diff-on-failure --color never | tee reports/pre-commit.txt
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: reports-pre-commit
+          path: reports/
+          if-no-files-found: ignore
+
   # ---------------------------------------------------------------- 3. secret scan
   secrets:
     name: secrets (gitleaks)
@@ -112,6 +143,8 @@ jobs:
       - run: pip install -r requirements.txt -r requirements-dev.txt
       - name: Lint (ruff)
         run: ruff check --output-format=full . | tee ../reports/ruff.txt
+      - name: Format (ruff format --check)
+        run: ruff format --check .
       - name: SAST (bandit, fails on medium+)
         run: |
           bandit -r app -ll -f json -o ../reports/bandit.json --exit-zero
@@ -319,7 +352,7 @@ jobs:
   deploy-and-dast:
     name: deploy-and-dast (staging + ZAP)
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: [secrets, backend, frontend, iac, compliance-gate, images, sonarqube]
+    needs: [pre-commit, secrets, backend, frontend, iac, compliance-gate, images, sonarqube]
     runs-on: ubuntu-latest
     timeout-minutes: 40
     permissions:
@@ -368,7 +401,7 @@ jobs:
   summary:
     name: summary
     if: always()
-    needs: [secrets, backend, frontend, iac, compliance-gate, images, sonarqube, deploy-and-dast]
+    needs: [pre-commit, secrets, backend, frontend, iac, compliance-gate, images, sonarqube, deploy-and-dast]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions: {}
@@ -387,8 +420,9 @@ jobs:
             echo
             echo "| Job | Result | Checks |"
             echo "|---|---|---|"
+            check pre-commit "gitleaks, detect-private-key, ruff, hadolint, check-yaml, whitespace/EOF fixers"
             check secrets "Gitleaks over the full git history"
-            check backend "ruff, bandit, pip-audit, alembic check, pytest (coverage >= 70%)"
+            check backend "ruff + format check, bandit, pip-audit, alembic check, pytest (coverage >= 70%)"
             check frontend "eslint, tsc, npm audit (high), vitest + coverage, next build"
             check iac "Checkov: Dockerfiles + compose secrets"
             check compliance-gate "Conftest (OPA) policies on Dockerfiles + compose, opa test"
