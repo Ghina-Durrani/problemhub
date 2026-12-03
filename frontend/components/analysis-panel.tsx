@@ -21,7 +21,8 @@ export function AnalysisPanel({ slug, analysis }: { slug: string; analysis: Anal
         </CardTitle>
         <CardDescription>
           Generated automatically to help students get started. It may contain mistakes — always
-          check the original problem and verify links yourself.
+          check the original problem and verify links yourself. Links are only shown when they
+          were found by web search, so some analyses have none.
         </CardDescription>
       </CardHeader>
       <CardContent>

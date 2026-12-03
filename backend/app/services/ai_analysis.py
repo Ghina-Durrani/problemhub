@@ -1,4 +1,5 @@
-"""AI problem analysis with Claude (Anthropic API) + server-side web search.
+"""AI problem analysis: Claude (Anthropic API) + server-side web search, Groq (free tier, no web
+search), or a deterministic mock. Chosen by AI_MODE.
 
 Safety (docs/07-AI_INTEGRATION.md):
 - Problem text is UNTRUSTED: wrapped in <problem> tags, embedded tags neutralised, and the system
@@ -16,6 +17,7 @@ from typing import Annotated, Any, Literal, Protocol
 from urllib.parse import urlparse
 
 import anthropic
+import groq
 from pydantic import AfterValidator, BaseModel, Field, ValidationError, field_validator
 
 from app.core.config import settings
@@ -140,6 +142,13 @@ integrations or some ML/data work; hard = needs heavy ML, hardware, domain compl
 scale.
 
 Write for students: clear, practical, concise."""
+
+# Groq has no web search tool. Sent as a separate system message so SYSTEM_PROMPT stays identical.
+NO_WEB_SEARCH_NOTE = (
+    "Web search is not available for this request. Do not include URLs: return empty "
+    '"existing_solutions" and "resources" lists.'
+)
+GROQ_MAX_COMPLETION_TOKENS = 4096  # free tier: 8K tokens/minute, so keep requests small
 
 JSON_NUDGE = (
     "Your previous reply was not valid JSON matching the schema. "
@@ -332,6 +341,76 @@ def _collect_urls(response: Any, searched: set[str]) -> None:
                 searched.update(r.url for r in content if getattr(r, "url", None))
 
 
+class GroqAnalysisAI:
+    """Calls the Groq chat completions API (free tier). No web search, so no links are kept."""
+
+    def __init__(self, client: Any | None = None) -> None:
+        self.client = client or groq.Groq(
+            api_key=settings.groq_api_key,
+            timeout=settings.ai_timeout_seconds,
+            max_retries=2,
+        )
+
+    def _run_turn(self, messages: list[dict[str, str]]) -> tuple[str, Any]:
+        response = self.client.chat.completions.create(
+            model=settings.groq_model,
+            messages=messages,
+            max_completion_tokens=GROQ_MAX_COMPLETION_TOKENS,
+        )
+        choice = response.choices[0]
+        usage = getattr(response, "usage", None)
+        # Safe: "tokens" are AI usage counts (integers), not credentials; semgrep false positive.
+        log.info(  # nosemgrep: python-logger-credential-disclosure
+            "ai.analysis_call provider=groq model=%s finish=%s input_tokens=%s output_tokens=%s",
+            getattr(response, "model", settings.groq_model),
+            choice.finish_reason,
+            getattr(usage, "prompt_tokens", None),
+            getattr(usage, "completion_tokens", None),
+        )
+        if choice.finish_reason == "length":
+            raise AIAnalysisError("The AI response was too long and got cut off.")
+        return choice.message.content or "", response
+
+    def analyze(self, title: str, description: str, category: str) -> AnalysisOutcome:
+        messages: list[dict[str, str]] = [
+            {"role": "system", "content": SYSTEM_PROMPT},
+            {"role": "system", "content": NO_WEB_SEARCH_NOTE},
+            {"role": "user", "content": build_user_message(title, description, category)},
+        ]
+        try:
+            text, response = self._run_turn(messages)
+            try:
+                result = AnalysisResult.model_validate(extract_json(text))
+            except (ValueError, ValidationError) as first_error:
+                # Retry once with a nudge (spec: "retry once, then mark failed").
+                log.warning("ai.invalid_json retrying: %s", str(first_error)[:200])
+                messages += [
+                    {"role": "assistant", "content": text},
+                    {"role": "user", "content": JSON_NUDGE},
+                ]
+                text, response = self._run_turn(messages)
+                try:
+                    result = AnalysisResult.model_validate(extract_json(text))
+                except (ValueError, ValidationError) as exc:
+                    raise AIAnalysisError("The AI returned an invalid analysis.") from exc
+        except groq.APITimeoutError as exc:
+            raise AIAnalysisError("The AI request timed out.") from exc
+        except groq.RateLimitError as exc:
+            raise AIAnalysisError("The AI service is busy (rate limited).") from exc
+        except groq.AuthenticationError as exc:
+            raise AIAnalysisError("The AI service is not configured correctly.") from exc
+        except groq.APIStatusError as exc:
+            raise AIAnalysisError(f"The AI service returned an error ({exc.status_code}).") from exc
+        except groq.APIConnectionError as exc:
+            raise AIAnalysisError("Could not reach the AI service.") from exc
+
+        # No web search: an empty searched set drops every link (no invented URLs reach users).
+        return AnalysisOutcome(
+            result=keep_searched_urls(result, set()),
+            model=getattr(response, "model", None) or settings.groq_model,
+        )
+
+
 class MockAnalysisAI:
     """Deterministic analysis for development/demos (AI_MODE=mock). Clearly labelled, no cost."""
 
@@ -367,4 +446,8 @@ class MockAnalysisAI:
 
 
 def get_analysis_ai() -> AnalysisAI:
-    return AnthropicAnalysisAI() if settings.ai_mode == "anthropic" else MockAnalysisAI()
+    if settings.ai_mode == "anthropic":
+        return AnthropicAnalysisAI()
+    if settings.ai_mode == "groq":
+        return GroqAnalysisAI()
+    return MockAnalysisAI()

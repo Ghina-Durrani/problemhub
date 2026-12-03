@@ -36,13 +36,16 @@ class Settings(BaseSettings):
 
     # ---- AI analysis (Phase 4) ----
     # "anthropic": real Claude API calls (needs ANTHROPIC_API_KEY + AI_MODEL).
+    # "groq":      Groq API, free tier (needs GROQ_API_KEY + GROQ_MODEL). No web search.
     # "mock":      deterministic placeholder analysis, no API key / no cost (dev, demos, CI).
-    ai_mode: Literal["anthropic", "mock"] = "mock"
+    ai_mode: Literal["anthropic", "groq", "mock"] = "mock"
     anthropic_api_key: str = ""
     ai_model: str = "claude-opus-5-5"
     ai_effort: Literal["low", "medium", "high", "xhigh", "max"] = "medium"
     ai_timeout_seconds: float = 90.0
     ai_web_search_max_uses: int = 5
+    groq_api_key: str = ""
+    groq_model: str = "openai/gpt-oss-120b"
     ai_max_attempts: int = 3  # per problem version (spec: max 3 attempts)
 
     # ---- Email (Phase 6) ----
@@ -78,6 +81,11 @@ class Settings(BaseSettings):
                 raise ValueError("AI_MODE=anthropic requires ANTHROPIC_API_KEY")
             if not self.ai_model.startswith("claude-"):
                 raise ValueError("AI_MODEL must be a Claude model id, e.g. claude-opus-5-5")
+        if self.ai_mode == "groq":
+            if not self.groq_api_key or self.groq_api_key.startswith("your-"):
+                raise ValueError("AI_MODE=groq requires GROQ_API_KEY")
+            if not self.groq_model.strip():
+                raise ValueError("AI_MODE=groq requires GROQ_MODEL, e.g. openai/gpt-oss-120b")
         if self.email_mode == "resend" and (
             not self.resend_api_key or self.resend_api_key.startswith("your-")
         ):
