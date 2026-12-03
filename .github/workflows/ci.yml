@@ -20,6 +20,7 @@ on:
   push:
     branches: [main, "demo/**"]
   pull_request:
+  workflow_dispatch: # manual runs: gh workflow run ci.yml --ref main
 
 permissions: {}
 
@@ -144,17 +145,22 @@ jobs:
       - name: Lint (ruff)
         run: ruff check --output-format=full . | tee ../reports/ruff.txt
       - name: Format (ruff format --check)
+        if: ${{ !cancelled() }} # report every scanner, even after an earlier failure
         run: ruff format --check .
       - name: SAST (bandit, fails on medium+)
+        if: ${{ !cancelled() }} # report every scanner, even after an earlier failure
         run: |
           bandit -r app -ll -f json -o ../reports/bandit.json --exit-zero
           bandit -r app -ll
       - name: SCA (pip-audit)
+        if: ${{ !cancelled() }} # report every scanner, even after an earlier failure
         run: |
           pip-audit -r requirements.txt --desc | tee ../reports/pip-audit.txt
       - name: Migrations match the models (alembic check)
+        if: ${{ !cancelled() }} # report every scanner, even after an earlier failure
         run: alembic upgrade head && alembic check
       - name: Tests + coverage >= 70%
+        if: ${{ !cancelled() }} # report every scanner, even after an earlier failure
         run: >-
           pytest --cov=app --cov-fail-under=70 --cov-report=term-missing
           --cov-report=xml:../reports/coverage/backend-coverage.xml --junitxml=../reports/pytest.xml
@@ -190,16 +196,20 @@ jobs:
           mkdir -p ../reports
           npm run lint
       - name: Typecheck (tsc)
+        if: ${{ !cancelled() }} # report every scanner, even after an earlier failure
         run: npx next typegen && npm run typecheck
       - name: SCA (npm audit, fails on high+)
+        if: ${{ !cancelled() }} # report every scanner, even after an earlier failure
         run: |
           npm audit --json > ../reports/npm-audit.json || true
           npm audit --audit-level=high
       - name: Unit tests + coverage (vitest)
+        if: ${{ !cancelled() }} # report every scanner, even after an earlier failure
         run: |
           npm test
           cp -r coverage ../reports/frontend-coverage
       - name: Build
+        if: ${{ !cancelled() }} # report every scanner, even after an earlier failure
         run: npm run build
         env:
           NEXT_TELEMETRY_DISABLED: "1"
@@ -254,11 +264,13 @@ jobs:
           mkdir -p reports
           docker run --rm -v "$PWD:/w" -w /w "$OPA_IMAGE" test infra/policies -v | tee reports/opa-test.txt
       - name: Dockerfiles (namespace dockerfile)
+        if: ${{ !cancelled() }} # report every scanner, even after an earlier failure
         run: |
           docker run --rm -v "$PWD:/project" -w /project "$CONFTEST_IMAGE" test --no-color \
             --parser dockerfile --namespace dockerfile -p infra/policies \
             backend/Dockerfile frontend/Dockerfile | tee reports/conftest-dockerfiles.txt
       - name: Compose files (namespace compose)
+        if: ${{ !cancelled() }} # report every scanner, even after an earlier failure
         # docker-compose.e2e.yml is a partial test-only overlay (it only adds a 127.0.0.1 port to
         # the prod backend), so the full-service rules cannot apply to it on its own.
         run: |
@@ -266,6 +278,7 @@ jobs:
             --namespace compose -p infra/policies \
             docker-compose.yml docker-compose.prod.yml | tee reports/conftest-compose.txt
       - name: Deployment compose file (namespace compose_prod, stricter)
+        if: ${{ !cancelled() }} # report every scanner, even after an earlier failure
         run: |
           docker run --rm -v "$PWD:/project" -w /project "$CONFTEST_IMAGE" test --no-color \
             --namespace compose_prod -p infra/policies \
@@ -351,7 +364,7 @@ jobs:
   # ---------------------------------------------------------------- 10, 11. staging deploy + DAST
   deploy-and-dast:
     name: deploy-and-dast (staging + ZAP)
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' # push or manual run on main
     needs: [pre-commit, secrets, backend, frontend, iac, compliance-gate, images, sonarqube]
     runs-on: ubuntu-latest
     timeout-minutes: 40
