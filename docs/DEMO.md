@@ -15,7 +15,7 @@ Shows the DevSecOps pipeline (`.github/workflows/ci.yml`) blocking five delibera
 |---|---|---|---|---|
 | 1 | Fake hardcoded API key `MAIL_API_KEY = "dmo_…"` in `backend/app/services/email.py` (made-up format, so GitHub push protection does not block it) | **secrets** → Gitleaks (full history) | `generic-api-key` | No hardcoded secrets — PCI DSS 6.2.4, 8.3.1, 8.3.2; HIPAA §164.312(d) |
 | 2 | Outdated, vulnerable `jinja2==2.11.3` in `backend/requirements.txt` | **backend** → SCA (pip-audit) | several PYSEC advisories (fixed in 3.1.3–3.1.6) | Vulnerable dependencies — PCI DSS 6.3.1, 6.3.3, 11.3.1 |
-| 3 | `backend/Dockerfile` on unpinned `python:latest`, final stage runs as **root** (`USER app` removed) | **compliance-gate** → Dockerfiles; **iac** → Checkov; **pre-commit** → hadolint; (**images** → Trivy may also fail on the unpinned base) | `DF-01` (not pinned by digest / `latest`), `DF-02` (no non-root USER); `CKV_DOCKER_7`; `DL3007` | Pinned images — PCI DSS 6.3.3, 2.2.1; non-root — PCI DSS 2.2.5, HIPAA §164.312(a)(1) |
+| 3 | `backend/Dockerfile` on unpinned `python:latest`, final stage runs as **root** (`USER app` removed) | **compliance-gate** → Dockerfiles; **iac** → Checkov; **pre-commit** → hadolint; **images (backend)** → Trivy | `DF-01` (not pinned by digest / `latest`), `DF-02` (no non-root USER); `CKV_DOCKER_7`; `DL3007`; Trivy: 5 HIGH in the Python runtime of `python:latest` | Pinned images — PCI DSS 6.3.3, 2.2.1; non-root — PCI DSS 2.2.5, HIPAA §164.312(a)(1) |
 | 4 | `docker-compose.yml`: Postgres publishes `5432:5432` and `POSTGRES_PASSWORD: problemhub123` is written inline | **compliance-gate** → Compose files; **iac** → Checkov secrets | `CO-02` (db must not publish a port), `CO-03` (plaintext password); `CKV_SECRET_6` | DB not exposed — PCI DSS 1.3.1, 1.4.2, HIPAA §164.312(a)(1); no plaintext credentials — PCI DSS 3.5.1, 8.3.2, HIPAA §164.312(a)(2)(iv) |
 | 5 | Raw SQL built by string concatenation in `count_problems_with_title()` (`backend/app/services/problems.py`) | **backend** → SAST (Bandit) | `B608` hardcoded_sql_expressions (CWE-89) | Secure coding / injection — PCI DSS 6.2.4 |
 
@@ -24,7 +24,18 @@ Other effects on `demo/insecure`:
 - **summary** fails, so the whole run is red.
 - **deploy-and-dast** never runs. That is the release gate (PCI DSS 6.5.1).
 
-All the issues above were checked locally with the same tool versions before the branches were pushed.
+All the issues above were checked locally with the same tool versions, and confirmed in CI:
+- `demo/insecure`, [run 47046093909](https://github.com/Ghina-Durrani/problemhub/actions/runs/47046093909): ❌ secrets, backend (Bandit + pip-audit), iac, compliance-gate (DF-01, DF-02, CO-02, CO-03), pre-commit (hadolint), images (backend). sonarqube and deploy-and-dast were skipped.
+- `demo/fixed`, [run 47046450252](https://github.com/Ghina-Durrani/problemhub/actions/runs/47046450252): ✅ every gate passed (deploy-and-dast skipped: not `main`).
+
+## Pipeline weaknesses the demo uncovered
+
+The first `demo/insecure` run ([47042598701](https://github.com/Ghina-Durrani/problemhub/actions/runs/47042598701), 2026-12-03) was red, but for fewer reasons than expected. Two flaws in the pipeline itself were found and fixed in PR #5:
+
+1. **No `pipefail`: piped scanners could not fail.** Without an explicit `shell:`, GitHub runs steps with `bash -e`, so `conftest … | tee report.txt` took `tee`'s exit code (always 0). compliance-gate, pre-commit (hadolint) and pip-audit went green despite their findings. Before the fix this was also true on `main`, though `main` had no hidden findings (PR #5's own run stayed green). **Fix:** `defaults.run.shell: bash` makes GitHub use `bash -eo pipefail`.
+2. **Gitleaks scanned every branch.** Its default is `git log --all`, and `fetch-depth: 0` fetches all branches. Once `demo/insecure` existed, its deliberate fake key failed the secrets job on `main` and every other branch. **Fix:** scan the full history of the commit under test (`--log-opts="--full-history HEAD"`). Each branch's own run scans that branch.
+
+Lesson: a security gate has to be tested with a known-bad input, or a gate that "passes" might not be checking anything.
 
 ## Fixes in `demo/fixed` (one commit each)
 
@@ -51,4 +62,4 @@ All the issues above were checked locally with the same tool versions before the
 ## Re-running the demo
 
 - Re-run a branch's pipeline from the Actions tab ("Re-run all jobs"). Or run `gh workflow run ci.yml --ref demo/insecure` (the `workflow_dispatch` trigger).
-- If `main` moves on and you rebuild the demo branches, the insecure commit gets a new SHA. Update its fingerprint in `.gitleaksignore` on `demo/fixed`: `gitleaks git` prints it.
+- To pick up new `main` changes, **merge** `main` into `demo/insecure` (no rebase, no force-push). The planted commit keeps its SHA, so its fingerprint in `.gitleaksignore` stays valid. Then rebuild `demo/fixed` on top of it. If the planted commit is ever re-created, put its new fingerprint in `.gitleaksignore` on `demo/fixed` (`gitleaks git` prints it).
