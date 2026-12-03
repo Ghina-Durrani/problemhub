@@ -91,8 +91,12 @@ jobs:
           mkdir -p reports
           # Same uid as the checkout, so git inside the container trusts the repository.
           # Reviewed false positives are listed (by exact fingerprint) in .gitleaksignore.
+          # Scope: every commit in the history of the commit under test (gitleaks' default is
+          # --all refs, which would fail every branch because of another branch's commits, e.g.
+          # the deliberate demo/insecure secret). Each branch's own run scans that branch.
           docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/repo" -w /repo "$GITLEAKS_IMAGE" \
-            git --redact --verbose --report-format sarif --report-path reports/gitleaks.sarif .
+            git --redact --verbose --log-opts="--full-history HEAD" \
+            --report-format sarif --report-path reports/gitleaks.sarif .
       - name: Upload SARIF to code scanning
         if: always() && hashFiles('reports/gitleaks.sarif') != ''
         uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
