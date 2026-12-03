@@ -58,7 +58,7 @@
 - [x] `docker-compose.prod.yml` (Caddy + internal-only DB/backend) + `scripts/deploy.sh` for local/VM deploy; Checkov on Dockerfiles passes
 - [x] Policy-as-code + `COMPLIANCE_MATRIX.md`
 - [x] Deploy job, ZAP baseline, reports as artifacts
-- [ ] Insecure-vs-fixed demo branches
+- [x] Insecure-vs-fixed demo branches
 
 ## Phase 10 — Polish
 - [ ] README with setup + architecture + screenshots
