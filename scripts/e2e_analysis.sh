@@ -49,13 +49,21 @@ check "unknown problem -> 404" "$(code "$B/api/analysis/no-such-problem-$TS")" "
 hasnt "prompt injection not obeyed" "$A" "PWNED\""
 hasnt "no javascript: links" "$A" "javascript:"
 
-sleep 1
-H=$(curl -s "$B/problems/$SLUG?fresh=$TS")
+# The server-rendered page is cached for up to 60 s ("use cache"); if the first view was rendered
+# while the analysis was still running (slower real providers), wait for the next revalidation.
+# Browsers don't need this: the panel polls /api/analysis and shows the result at once.
+for i in $(seq 1 40); do
+  H=$(curl -s "$B/problems/$SLUG?fresh=$TS")
+  printf '%s' "$H" | grep -q "Implementation approach" && break; sleep 2; done
 for s in "Summary" "Complexity" "Possible solutions" "Suggested technologies" "Implementation approach"; do
   has "page shows section: $s" "$H" "$s"; done
 has   "AI disclaimer shown" "$H" "may contain mistakes"
 has   "original problem kept separate" "$H" "Submitted by the community"
-has   "external links are nofollow" "$H" 'rel="noopener noreferrer nofollow ugc"'
+if [ "${MODE:-mock}" = groq ]; then  # no web search -> every link is dropped by design
+  hasnt "groq: no links shown (no web search)" "$H" 'rel="noopener noreferrer nofollow ugc"'
+else
+  has   "external links are nofollow" "$H" 'rel="noopener noreferrer nofollow ugc"'
+fi
 [ "${MODE:-mock}" = mock ] && has "mock analysis clearly labelled" "$H" "Mock analysis"
 
 echo "== Retry rules"

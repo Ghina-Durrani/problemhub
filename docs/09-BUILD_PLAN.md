@@ -61,9 +61,9 @@
 - [x] Insecure-vs-fixed demo branches
 
 ## Phase 10 — Polish
-- [ ] README with setup + architecture + screenshots
-- [ ] Seed script with sample problems/projects for the demo
-- [ ] Final E2E walkthrough: login → submit problem → AI analysis → search → showcase → email
+- [x] README with setup + architecture + screenshots (Mermaid diagrams in `docs/diagrams.md`; screenshot images go in `docs/screenshots/`)
+- [x] Seed script with sample problems/projects for the demo (`scripts/seed.sh`)
+- [x] Final E2E walkthrough: login → submit problem → AI analysis → search → showcase → email (`docs/WALKTHROUGH.md`)
 
 ## Stretch (only if time remains)
 Image upload for projects (S3), dark mode, problem upvotes, admin moderation view, i18n (Urdu).
