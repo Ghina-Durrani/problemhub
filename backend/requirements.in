@@ -15,4 +15,5 @@ requests
 pyjwt
 slowapi
 anthropic
+groq==1.7.0  # AI_MODE=groq (free provider for demos)
 prometheus-fastapi-instrumentator
