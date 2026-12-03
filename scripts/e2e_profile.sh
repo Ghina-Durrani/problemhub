@@ -109,8 +109,9 @@ has   "saveProfile returns ok" "$r" '"ok":true'
 check "public page live immediately" "$(code "$B/students/$UUSER")" "200"
 has   "public page shows saved data" "$(curl -s "$B/students/$UUSER")" "LUMS"
 # Next writes the cache entry for that view asynchronously; a save in the same few ms can race it.
-# A human never edits that fast, so wait a moment like a real user would.
-sleep 1
+# A human never edits that fast, so wait a moment like a real user would. The deployed stack
+# (read-only container, cache on tmpfs) needs a few seconds for that write: 1 s was not enough.
+sleep 5
 r=$(save "{\"name\":\"Hamza A.\",\"username\":\"$UUSER\",\"bio\":\"Updated bio text\",\"university\":\"LUMS\",\"degree\":\"\",\"skills\":[],\"github_url\":\"\",\"portfolio_url\":\"\"}")
 has   "update returns ok" "$r" '"ok":true'
 has   "edit visible at once (updateTag, no 60s wait)" "$(curl -s "$B/students/$UUSER")" "Updated bio text"
