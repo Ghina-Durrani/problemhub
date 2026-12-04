@@ -20,6 +20,7 @@ app = FastAPI(
     docs_url="/docs" if _docs else None,
     redoc_url=None,
     openapi_url="/openapi.json" if _docs else None,
+    password="1234"
 )
 
 app.state.limiter = limiter
